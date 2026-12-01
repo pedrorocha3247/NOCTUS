@@ -43,6 +43,13 @@ a:hover{color:var(--color-blue-hover)}
   border-radius:var(--radius-md);background:var(--color-surface-raised);color:var(--color-text-secondary);
   text-decoration:none;font-weight:600;white-space:nowrap;transition:all var(--transition-fast)}
 .voltar:hover{color:var(--color-text);border-color:var(--color-green);background:var(--color-green-dim)}
+/* 01/12/2026: botão "i" ao lado de Voltar abre o guia do Controlador Bancário (só o administrador vê) */
+.topo-acoes{display:flex;align-items:center;gap:.6rem}
+.info{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;flex:none;border-radius:50%;
+  border:1px solid var(--color-border);background:var(--color-surface-raised);color:var(--color-text-secondary);
+  text-decoration:none;transition:all var(--transition-fast)}
+.info:hover{color:var(--color-text);border-color:var(--color-blue);background:var(--color-blue-dim)}
+.info:focus-visible{outline:2px solid var(--color-blue);outline-offset:2px}
 
 /* página "Módulo em desenvolvimento" (todos menos o administrador principal) */
 main.centro{flex:1;display:flex;align-items:center;justify-content:center;padding:2rem 1rem}
