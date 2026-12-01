@@ -1359,6 +1359,7 @@ async function iniciar() {
   if (confirmado === "nao") { liberarAviso(); return; }
   $("em-desenvolvimento").classList.add("oculto");
   $("modulo").classList.remove("oculto");
+  $("btn-guia")?.classList.remove("oculto");   // 01/12/2026: guia do Controlador Bancário, só depois do administrador confirmado
   liberarAviso();
   ligarTela();
   if (confirmado === "falha") {
