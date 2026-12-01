@@ -130,9 +130,9 @@ async function descriptografar(dados) {
 }
 
 function mostrar(html) {
-  // tema escuro do NOCTUS: o guia traz uma regra que só vale com este atributo em <html>
+  // o guia segue o tema do NOCTUS: as regras de visual dele só valem com este atributo em <html>
   const claro = document.documentElement.dataset.tema === "claro";
-  const pronto = claro ? html : html.replace(/<html\b/i, "<html data-noctus-escuro");
+  const pronto = html.replace(/<html\b/i, `<html data-noctus="${claro ? "claro" : "escuro"}"`);
   const q = $("guia-quadro");
   q.srcdoc = pronto;
   $("guia-aviso").classList.add("oculto");
