@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guia do Controlador Bancário — NOCTUS</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>
+  /* tema escolhido em Configurações > Aparência; aplicado antes de desenhar a página */
+  try { if (localStorage.getItem("noctus.tema") === "claro") document.documentElement.dataset.tema = "claro"; } catch (e) {}
+</script>
+<script src="../noctus-erros.js"></script>
+<link rel="stylesheet" href="./controle-bancario.css">
+<link rel="stylesheet" href="./guia.css">
+</head>
+<body class="guia-pagina">
+
+<header class="topo">
+  <h1>Guia do Controlador Bancário <span>· NOCTUS</span></h1>
+  <a class="voltar" href="./">Voltar</a>
+</header>
+
+<!-- O conteúdo do guia não está neste arquivo: fica criptografado em guia.dados e só é aberto
+     depois que o servidor confirma que quem pediu é administrador (ver guia.js). -->
+<main id="guia-area" class="guia-area">
+  <section id="guia-aviso" class="aviso" role="status">
+    <h2 id="guia-aviso-titulo">Abrindo o guia…</h2>
+    <p id="guia-aviso-texto">Confirmando seu acesso.</p>
+    <div class="guia-aviso-acoes">
+      <button type="button" id="guia-tentar" class="voltar oculto">Tentar de novo</button>
+      <a id="guia-voltar-aviso" class="voltar oculto" href="./">Voltar ao Controle Bancário</a>
+    </div>
+  </section>
+  <iframe id="guia-quadro" class="guia-quadro oculto" title="Guia do Controlador Bancário"></iframe>
+</main>
+
+<script type="module" src="./guia.js"></script>
+</body>
+</html>
