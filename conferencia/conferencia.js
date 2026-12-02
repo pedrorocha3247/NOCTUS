@@ -2478,6 +2478,28 @@ const statusDe = (sn) => estado.pareceres[sn]?.status || "";
 const statusNaPlanilha = (sn) => statusDe(sn) || "Sem conferir";
 const parecerDe = (sn) => estado.pareceres[sn]?.parecer || "";
 
+/**
+ * Dados bancários do FAVORECIDO para a planilha (02/12/2026, pedido do Rocha:
+ * "traga uma coluna ... com os dados bancários"). Mesma origem do painel
+ * "Dados Bancários" da revisão (banco/agência/conta nas solicitações TED e
+ * TRANSFERÊNCIA; a chave, quando PIX). DÉBITO EM CONTA e BOLETO não trazem
+ * esse dado no relatório do SCK, então a célula fica vazia. Diferente do
+ * painel, aqui sai o que existir mesmo incompleto: sumir com a agência que
+ * faltou esconderia justamente o que o conferente precisa ver.
+ */
+function dadosBancariosTexto(s) {
+  const t = (v) => String(v ?? "").trim();
+  const partes = [
+    t(s.banco) && `Banco ${t(s.banco)}`,
+    t(s.agencia) && `Agência ${t(s.agencia)}`,
+    t(s.contaBancaria) && `Conta ${t(s.contaBancaria)}`,
+  ].filter(Boolean);
+  if (partes.length) return partes.join(" · ");
+  // relatório em Excel: a chave PIX só vem em `complemento` (o leitor do Excel não preenche `chavePix`)
+  const chave = t(s.chavePix) || (s.tipo === "PIX" ? t(s.complemento) : "");
+  return chave ? `Chave PIX: ${chave}` : "";
+}
+
 /** Largura de coluna pelo maior conteúdo, com piso e teto. */
 function largura(valores, minimo, maximo) {
   const maior = valores.reduce((m, v) => Math.max(m, String(v ?? "").length), 0);
@@ -2506,6 +2528,7 @@ function abaSolicitacoes(wb, nome, itens, comTipo) {
     { header: "Competente", key: "competente" },
     { header: "Favorecido", key: "favorecido" },
     { header: "Destinação", key: "destinacao" },
+    { header: "Dados bancários", key: "dadosBancarios" },
     { header: "Valor (R$)", key: "valor" },
     { header: "Status", key: "status" },
     { header: "Parecer", key: "parecer" },
@@ -2517,6 +2540,7 @@ function abaSolicitacoes(wb, nome, itens, comTipo) {
     ws.addRow({
       sn: s.sn, tipo: s.tipo, solicitante: s.solicitante, competente: s.competente,
       valor: s.valor, favorecido: s.favorecido, destinacao: s.destinacao,
+      dadosBancarios: dadosBancariosTexto(s),
       apontamentos: apontamentosParaExcel(s),
       status: statusNaPlanilha(s.sn), parecer: parecerDe(s.sn),
     });
@@ -2526,7 +2550,8 @@ function abaSolicitacoes(wb, nome, itens, comTipo) {
   const w = (k, min, max) => largura(itens.map((s) => ({
     sn: s.sn, tipo: s.tipo, solicitante: s.solicitante, competente: s.competente,
     valor: moeda(s.valor), favorecido: s.favorecido,
-    destinacao: s.destinacao, apontamentos: apontamentosParaExcel(s),
+    destinacao: s.destinacao, dadosBancarios: dadosBancariosTexto(s),
+    apontamentos: apontamentosParaExcel(s),
     status: statusNaPlanilha(s.sn), parecer: parecerDe(s.sn),
   }[k])).concat(colunas.find((c) => c.key === k).header), min, max);
 
@@ -2536,6 +2561,7 @@ function abaSolicitacoes(wb, nome, itens, comTipo) {
   ws.getColumn("competente").width = w("competente", 16, 28);
   ws.getColumn("favorecido").width = w("favorecido", 22, 42);
   ws.getColumn("destinacao").width = 58;
+  ws.getColumn("dadosBancarios").width = w("dadosBancarios", 22, 46);
   ws.getColumn("valor").width = 14;
   ws.getColumn("apontamentos").width = 38;
   ws.getColumn("status").width = 27;
@@ -2552,7 +2578,7 @@ function abaSolicitacoes(wb, nome, itens, comTipo) {
     });
     linha.getCell("valor").numFmt = "#,##0.00";
     linha.getCell("valor").alignment = { vertical: "top", horizontal: "right" };
-    for (const k of ["solicitante", "competente", "favorecido", "destinacao", "apontamentos", "parecer"]) {
+    for (const k of ["solicitante", "competente", "favorecido", "destinacao", "dadosBancarios", "apontamentos", "parecer"]) {
       linha.getCell(k).alignment = { vertical: "top", wrapText: true };
     }
     // o apontamento é do sistema, não do conferente: fica marcado, não escondido
@@ -2777,6 +2803,7 @@ async function consolidarLotes(somenteData) {
         data: l.data, empresa: empresaLinha, sn: s.sn, tipo: s.tipo,
         solicitante: s.solicitante, competente: s.competente, valor: s.valor,
         favorecido: s.favorecido, destinacao: s.destinacao,
+        dadosBancarios: dadosBancariosTexto(s),
         apontamentos: apontamentosParaExcel(s),
         status: p.status || "Sem conferir", parecer: p.parecer || "",
       });
@@ -2874,16 +2901,23 @@ const COLUNAS_GERAL = [
 /** Aba de dados. Com `plano` (Imprimir do dia): barra de links na linha 1, cabeçalho na 2,
  *  filtro cobrindo todas as linhas e área de impressão sem a barra. */
 function abaGeral(wb, nome, linhas, plano = null) {
+  // 02/12/2026 (pedido do Rocha): o "Imprimir" do dia ganha a coluna "Dados
+  // bancários". Vai por ÚLTIMO de propósito: as fórmulas do RESUMO GERAL
+  // apontam colunas por letra (C, I, J, L); inserir no meio as deslocaria. O
+  // consolidado geral (sem `plano`) segue com as colunas de sempre.
+  const COLUNAS = plano
+    ? [...COLUNAS_GERAL, { header: "Dados bancários", key: "dadosBancarios", width: 44 }]
+    : COLUNAS_GERAL;
   const topo = plano ? 2 : 1;
   const ws = wb.addWorksheet(nome, {
     views: [{ showGridLines: false, state: "frozen", ySplit: topo }],
   });
   if (plano) {
-    ws.columns = COLUNAS_GERAL.map(({ key, width }) => ({ key, width }));
-    barraNavegacao(ws, plano, nome, COLUNAS_GERAL.length);
-    ws.addRow(Object.fromEntries(COLUNAS_GERAL.map(({ key, header }) => [key, header])));
+    ws.columns = COLUNAS.map(({ key, width }) => ({ key, width }));
+    barraNavegacao(ws, plano, nome, COLUNAS.length);
+    ws.addRow(Object.fromEntries(COLUNAS.map(({ key, header }) => [key, header])));
   } else {
-    ws.columns = COLUNAS_GERAL.map(({ header, key, width }) => ({ header, key, width }));
+    ws.columns = COLUNAS.map(({ header, key, width }) => ({ header, key, width }));
   }
   for (const l of linhas) ws.addRow(l);
   estilizarCabecalho(ws.getRow(topo));
@@ -2897,7 +2931,7 @@ function abaGeral(wb, nome, linhas, plano = null) {
     });
     linha.getCell("valor").numFmt = "#,##0.00";
     linha.getCell("valor").alignment = { vertical: "top", horizontal: "right" };
-    for (const k of ["empresa", "solicitante", "competente", "favorecido", "destinacao", "apontamentos", "parecer"]) {
+    for (const k of ["empresa", "solicitante", "competente", "favorecido", "destinacao", "dadosBancarios", "apontamentos", "parecer"]) {
       linha.getCell(k).alignment = { vertical: "top", wrapText: true };
     }
     const ap = linha.getCell("apontamentos");
@@ -2908,8 +2942,8 @@ function abaGeral(wb, nome, linhas, plano = null) {
   });
 
   const ultima = plano ? topo + linhas.length : topo;
-  ws.autoFilter = { from: { row: topo, column: 1 }, to: { row: ultima, column: COLUNAS_GERAL.length } };
-  if (plano) ws.pageSetup.printArea = `A${topo}:${letraColuna(COLUNAS_GERAL.length)}${ultima}`;
+  ws.autoFilter = { from: { row: topo, column: 1 }, to: { row: ultima, column: COLUNAS.length } };
+  if (plano) ws.pageSetup.printArea = `A${topo}:${letraColuna(COLUNAS.length)}${ultima}`;
   return ws;
 }
 
