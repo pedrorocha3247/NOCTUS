@@ -17,9 +17,14 @@ import { CONTAS_EMPRESA } from "../conferencia/contas.js";
 /** Nome da empresa no fluxo de caixa → código oficial (o mesmo de contas.js e poderes.js). */
 export const CODIGO_FLUXO = Object.freeze({
   "KASIL": "30", "IRM": "90", "PRAIA VERDE": "13", "SLIM": "16", "RVM": "40", "M5": "70",
-  "POSTO SB": "91", "PICK MONEY": "95", "MOMENTUM": "15", "REALIZA": "28",
+  "POSTO SB": "91", "POSTO PLAZA": "91", "PICK MONEY": "95", "MOMENTUM": "15", "REALIZA": "28",
   "MMH HOLDING": "96", "M3 ASSETS": "26", "ABRASMA": "27",
 });
+/**
+ * Nome mostrado na tela (24/12/2026, pedido do Rocha): o posto se chama POSTO PLAZA. O relatório do SCK escreve "POSTO SB";
+ * os dois nomes são aceitos na leitura e a tela mostra sempre o correto. Vale também para dias já gravados.
+ */
+export const nomeEmpresaFluxo = (nome) => String(nome ?? "").trim().replace(/^POSTO\s+(SB|PLAZA)\b/i, "POSTO PLAZA");
 const NOME_FLUXO_POR_CODIGO = Object.fromEntries(Object.entries(CODIGO_FLUXO).map(([n, c]) => [c, n]));
 const CODIGO_POR_NOME_CURTO = new Map(CONTAS_EMPRESA.map((c) => [c.empresa, c.codigo]));
 
@@ -75,7 +80,7 @@ export function montarResumo(fluxoEmpresas, debito) {
   const cols = [];
   const porChave = new Map();
   for (const e of fluxoEmpresas || []) {
-    const base = String(e.empresa || "").replace(/\s*\(.*\)\s*$/, "").trim();
+    const base = nomeEmpresaFluxo(e.empresa).replace(/\s*\(.*\)\s*$/, "").trim();
     const codigo = CODIGO_FLUXO[base] || null;
     const chave = codigo || `nome:${e.empresa}`;
     let c = porChave.get(chave);
@@ -95,13 +100,13 @@ export function montarResumo(fluxoEmpresas, debito) {
       let c = porChave.get(d.codigo);
       if (!c) {
         if (Math.abs(Number(d.total || 0)) < 0.005) continue;
-        c = { codigo: d.codigo, empresa: d.empresa, fluxo: 0, relatorio: 0, semFluxo: true, semCodigo: false };
+        c = { codigo: d.codigo, empresa: nomeEmpresaFluxo(d.empresa), fluxo: 0, relatorio: 0, semFluxo: true, semCodigo: false };
         porChave.set(d.codigo, c);
         cols.push(c);
-        avisos.push({ tipo: "semFluxo", empresa: d.empresa, total: r2(d.total) });
+        avisos.push({ tipo: "semFluxo", empresa: nomeEmpresaFluxo(d.empresa), total: r2(d.total) });
       }
       c.relatorio = r2(c.relatorio + Number(d.total || 0));
-      if (d.confere === false) avisos.push({ tipo: "naoConfere", empresa: d.empresa, total: r2(d.total), soma: r2(d.soma) });
+      if (d.confere === false) avisos.push({ tipo: "naoConfere", empresa: nomeEmpresaFluxo(d.empresa), total: r2(d.total), soma: r2(d.soma) });
     }
     for (const c of cols) if (c.semCodigo) avisos.push({ tipo: "semCodigo", empresa: c.empresa });
   }

@@ -27,16 +27,20 @@
  * bancos da planilha de referência, sempre, com o saldo atual digitado à mão e guardado por DATA + linha (saldo.js,
  * controle_bancario_saldo_noctus). Dia novo = campos vazios; voltar a uma data recupera os valores.
  *
+ * "Fluxo de Transferência" (24/12/2026, pedido do Rocha): cruza as saídas do fluxo com os saldos do dia e mostra as transferências
+ * entre empresas a programar (transferencias.js). É só leitura: nada é gravado e nenhum pagamento é feito por aqui.
+ *
  * Diferença da tabela resumo (09/11/2026): NA TELA, a linha Diferença (e o total do topo) mostra o que AINDA FALTA justificar de
  * cada empresa (diferença − lançamentos da empresa); justificado por completo vira "-" verde. O Excel exportado NÃO muda: continua
  * trazendo a diferença original Fluxo − Relatório (exportarResumo usa montarResumo, sem o desconto dos lançamentos).
  */
 import { lerFluxoCaixa, linhasDoExcel } from "./planilha.js";
-import { ehRelatorioDebito, lerDebito, montarResumo } from "./debito.js";
+import { ehRelatorioDebito, lerDebito, montarResumo, nomeEmpresaFluxo } from "./debito.js";
 import { gerarXlsxResumo, nomeArquivoResumo } from "./exportar.js";
 import { CATEGORIAS, NOME_CATEGORIA, contasDaEmpresa, validarLancamento, somarPorCategoria, faltaJustificar,
          porEmpresa, situacaoDaEmpresa } from "./lancamentos.js";
 import { LINHAS_SALDO, IDS_SALDO, lerSaldo, formatarSaldo, somarSaldos, linhaCasaComBusca } from "./saldo.js";
+import { planejar, montarPosicoes, CONVERSA, NOMES, ORDEM } from "./transferencias.js";
 
 const SB_URL = "https://wyyqjlwzphlhnplmirlg.supabase.co";
 const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind5eXFqbHd6cGhsaG5wbG1pcmxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMTU0MDcsImV4cCI6MjA5OTc5MTQwN30.8TEY_BZAm7P9vwuU0Eh5jzw6rgzcPOpTXk_gBU5FQJc";
@@ -181,7 +185,7 @@ const estado = {
   validacoes: new Map(), // Validação: "iso|chave" → { extrato, comprovantes, suprimento, baixa_compromisso }
   validFalha: false,     // true quando as validações não puderam ser lidas: nada fica verde e as caixas ficam travadas
   validAberta: false,    // a tabela de validação começa oculta (funcionalidade opcional)
-  aba: "fluxo",          // aba aberta: "fluxo" (Fluxo de Caixa) ou "saldo" (Saldo do Dia)
+  aba: "fluxo",          // aba aberta: "fluxo" (Fluxo de Caixa), "saldo" (Saldo do Dia) ou "transf" (Fluxo de Transferência)
   saldos: new Map(),     // Saldo do Dia: "iso|L01" → número (ou null = campo vazio)
   saldoFalha: false,     // true quando os saldos não puderam ser lidos: os campos ficam travados e nada é mostrado como salvo
   saldoGravando: new Map(), // "iso|L01" → quantas gravações dessa linha ainda estão a caminho
@@ -189,13 +193,16 @@ const estado = {
   saldoSoVazios: false,  // mostrar só as linhas sem saldo
 };
 
+/** Aceita "POSTO SB" e "POSTO PLAZA" (relatório ou dia já gravado) e mostra sempre o nome correto. */
+const comNomes = (xs) => (Array.isArray(xs) ? xs.map((e) => ({ ...e, empresa: nomeEmpresaFluxo(e.empresa) })) : []);
+
 async function carregarSalvos() {
   const r = await servidor(`${TABELA}?select=data_relatorio,empresas,arquivo,importado_em,atualizado_em` +
     `&order=data_relatorio.desc&limit=60`);
   const linhas = await r.json();
   estado.datas.clear();
   for (const l of linhas) {
-    estado.datas.set(l.data_relatorio, { iso: l.data_relatorio, empresas: Array.isArray(l.empresas) ? l.empresas : [],
+    estado.datas.set(l.data_relatorio, { iso: l.data_relatorio, empresas: comNomes(l.empresas),
       arquivo: l.arquivo, atualizado_em: l.atualizado_em });
   }
   // abre na data importada por último
@@ -208,7 +215,7 @@ async function carregarDebitos() {
     `&order=data_relatorio.desc&limit=60`);
   estado.debitos.clear();
   for (const l of await r.json()) {
-    estado.debitos.set(l.data_relatorio, { iso: l.data_relatorio, empresas: Array.isArray(l.empresas) ? l.empresas : [],
+    estado.debitos.set(l.data_relatorio, { iso: l.data_relatorio, empresas: comNomes(l.empresas),
       arquivo: l.arquivo, atualizado_em: l.atualizado_em });
   }
 }
@@ -223,7 +230,7 @@ async function carregarLancamentos() {
   const linhas = await r.json();
   // se bateu no limite, há lançamentos que não vieram: melhor recusar do que mostrar soma incompleta
   if (!Array.isArray(linhas) || linhas.length >= LIMITE) throw new Error("lançamentos: leitura incompleta");
-  estado.lancamentos = linhas.map((l) => ({ ...l, valor: Number(l.valor), empresa_codigo: String(l.empresa_codigo) }));
+  estado.lancamentos = linhas.map((l) => ({ ...l, empresa: nomeEmpresaFluxo(l.empresa), valor: Number(l.valor), empresa_codigo: String(l.empresa_codigo) }));
 }
 
 async function salvarLancamento(lanc, iso) {
@@ -412,7 +419,7 @@ function definirSaldo(iso, id, valor) {
     estado.saldoGravando.delete(k);
     // volta ao que o servidor realmente tem, para a tela não mostrar um saldo que não foi salvo
     try { await carregarSaldos(); } catch { estado.saldoFalha = true; }
-    desenharSaldo();
+    desenharSaldo(); desenharTransf();
   });
   filaSaldo.set(k, p);
 }
@@ -454,6 +461,22 @@ function desenharListaSaldo(iso) {
     : `<div class="saldo-vazio-lista">${estado.saldoBusca.trim() ? "Nenhuma conta encontrada para esta busca." : "Todos os saldos deste dia estão preenchidos."}</div>`;
 }
 
+/** Faixa de datas das abas Saldo do Dia ("saldo") e Fluxo de Transferência ("transf"): a mesma janela da aba Fluxo de Caixa. */
+function desenharFaixaDatas(aba) {
+  const isos = [...estado.datas.keys()].sort();
+  const nav = $(`${aba}-datas-nav`), ant = $(`${aba}-ant`), prox = $(`${aba}-prox`);
+  nav.classList.toggle("oculto", isos.length <= 1);
+  if (isos.length <= 1) { $(`${aba}-datas`).innerHTML = ""; return; }
+  const maxInicio = Math.max(0, isos.length - visiveis());
+  const pos = isos.indexOf(estado.atual);
+  let ini = Math.min(Math.max(0, estado.inicioDatas), maxInicio);
+  if (pos >= 0 && (pos < ini || pos >= ini + visiveis())) ini = Math.min(maxInicio, Math.max(0, pos - visiveis() + 1));
+  estado.inicioDatas = ini;
+  $(`${aba}-datas`).innerHTML = isos.slice(ini, ini + visiveis()).map(botaoData).join("");
+  ant.disabled = ini === 0; ant.classList.toggle("oculto", isos.length <= visiveis());
+  prox.disabled = ini >= maxInicio; prox.classList.toggle("oculto", isos.length <= visiveis());
+}
+
 function desenharSaldo() {
   if (!$("aba-saldo")) return;   // defensivo: na publicação o JS vai ao ar antes do HTML
   const reg = estado.atual && estado.datas.get(estado.atual);
@@ -469,45 +492,104 @@ function desenharSaldo() {
   $("saldo-titulo").textContent = `Saldo em ${rotuloIso(iso)}`;
   $("saldo-info").textContent = `Fluxo importado neste dia: ${plural((reg.empresas || []).length, "empresa", "empresas")}. ` +
     `Aqui aparecem sempre as ${new Set(LINHAS_SALDO.map((l) => l.empresa)).size} empresas e as ${LINHAS_SALDO.length} contas da planilha de referência.`;
-  // faixa de datas: a mesma janela da aba Fluxo de Caixa (no máximo 5 por vez, 3 no celular)
-  const isos = [...estado.datas.keys()].sort();
-  const nav = $("saldo-datas-nav");
-  if (isos.length > 1) {
-    nav.classList.remove("oculto");
-    const maxInicio = Math.max(0, isos.length - visiveis());
-    const pos = isos.indexOf(iso);
-    let ini = Math.min(Math.max(0, estado.inicioDatas), maxInicio);
-    if (pos >= 0 && (pos < ini || pos >= ini + visiveis())) ini = Math.min(maxInicio, Math.max(0, pos - visiveis() + 1));
-    estado.inicioDatas = ini;
-    $("saldo-datas").innerHTML = isos.slice(ini, ini + visiveis()).map(botaoData).join("");
-    $("saldo-ant").disabled = ini === 0; $("saldo-ant").classList.toggle("oculto", isos.length <= visiveis());
-    $("saldo-prox").disabled = ini >= maxInicio; $("saldo-prox").classList.toggle("oculto", isos.length <= visiveis());
-  } else {
-    nav.classList.add("oculto");
-    $("saldo-datas").innerHTML = "";
-  }
+  desenharFaixaDatas("saldo");
   atualizarResumoSaldo(iso);
   desenharListaSaldo(iso);
 }
 
+/* ------------------------------------------------------------ Fluxo de Transferência (24/12/2026) */
+const reais = (c) => moeda(c / 100);
+const SITUACAO_TRANSF = {
+  semSaldo: ["Falta o saldo", "atencao"], falta: ["Descoberto", "ruim"], recebe: ["Recebe", "azul"], envia: ["Envia", "neutra"],
+  repassa: ["Recebe e repassa", "azul"], ok: ["Coberta", "ok"], semSaida: ["Sem saída", "neutra"],
+};
+
+/** Saídas do fluxo × saldos do dia → transferências a programar. Só lê o que as outras duas abas já têm. */
+function desenharTransf() {
+  if (!$("aba-transf") || estado.aba !== "transf") return;   // defensivo: na publicação o JS vai ao ar antes do HTML
+  const por = (id, t) => { $(id).textContent = t; };
+  const reg = estado.atual && estado.datas.get(estado.atual);
+  desenharFaixaDatas("transf");
+  $("transf-msg").innerHTML = "";
+  if (!reg || estado.saldoFalha) {
+    por("transf-titulo", reg ? `Transferências em ${rotuloIso(reg.iso)}` : "Transferências");
+    por("transf-total", ""); por("transf-contagem", ""); por("transf-info", "");
+    $("transf-corpo").innerHTML = `<p class="saldo-sem-dia">${reg
+      ? "Não consegui carregar os saldos do dia, então não dá para calcular as transferências. Atualize a página para tentar de novo."
+      : "Importe o relatório de fluxo de caixa para abrir um dia."}</p>`;
+    return;
+  }
+  const { posicoes, desconhecidas } = montarPosicoes(reg.empresas, (id) => saldoDe(reg.iso, id));
+  const r = planejar(posicoes);
+  const descobertas = r.posicoes.filter((p) => p.situacao === "falta");
+  por("transf-titulo", `Transferências em ${rotuloIso(reg.iso)}`);
+  por("transf-total", `R$ ${reais(r.total)}`);
+  por("transf-contagem", r.transferencias.length ? plural(r.transferencias.length, "transferência", "transferências") : "Nenhuma transferência");
+  const hora = reg.atualizado_em ? new Date(reg.atualizado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " às") : "";
+  por("transf-info", "Valores para cada empresa fechar o dia entre R$ 1.000 e R$ 2.000." + (hora ? ` Fluxo importado em ${hora}.` : ""));
+
+  const avisos = [];
+  const aviso = (tipo, html) => avisos.push(`<div class="alerta ${tipo}" role="status"><span class="alerta__texto">${html}</span></div>`);
+  if (r.semSaldo.length) {
+    aviso("", `<b>Relação incompleta.</b> Falta informar o saldo de ${esc(listaE(r.semSaldo))}. ` +
+      `<button type="button" class="transf-ir-saldo">Preencher saldos</button>`);
+  }
+  if (descobertas.length) {
+    aviso("erro", `<b>Sem cobertura:</b> ${descobertas.map((p) => `${esc(p.nome)} (faltam R$ ${reais(p.falta)})`).join(", ")}. ` +
+      "As empresas que conversam com ela, com saldo informado, não têm sobra suficiente.");
+  }
+  if (desconhecidas.length) aviso("erro", `Fora da conta, por não estar na tabela de empresas: ${esc(listaE(desconhecidas))}.`);
+  $("transf-msg").innerHTML = avisos.join("");
+
+  const nome = (c) => esc(NOMES[c]);
+  const posDe = new Map(r.posicoes.map((p) => [p.codigo, p]));
+  const motivo = (t) => {
+    const p = posDe.get(t.para), partes = [];
+    if (p && p.antes != null && p.recebe && p.situacao !== "repassa") {
+      partes.push(`${nome(t.para)}: saldo ${reais(p.saldo)}, saídas ${reais(p.saida)}, fecha com <b>${reais(p.final)}</b>`);
+    } else {
+      const destinos = r.transferencias.filter((o) => o.de === t.para).map((o) => NOMES[o.para]);
+      partes.push(`${nome(t.para)} repassa para ${esc(listaE(destinos))}` + (p && p.final != null ? ` e fecha com <b>${reais(p.final)}</b>` : ""));
+    }
+    if (t.repasse) partes.push(`<span class="transf-depois">Programe depois da ${esc(listaE(t.depoisDe.map(String)))}</span>`);
+    return partes.join(" ");
+  };
+  const lista = r.transferencias.length
+    ? `<ol class="transf-lista">${r.transferencias.map((t) => `<li class="transf-item"><span class="transf-n">${t.n}</span>` +
+        `<span class="transf-rota"><b>${nome(t.de)}</b><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="para"><path d="M4 12h15M13 6l6 6-6 6"/></svg><b>${nome(t.para)}</b></span>` +
+        `<span class="transf-valor">R$ ${reais(t.valor)}</span><span class="transf-motivo">${motivo(t)}</span></li>`).join("")}</ol>`
+    : `<p class="transf-vazio">${r.semSaldo.length ? "Preencha os saldos do dia para ver as transferências." : descobertas.length ? "Nenhuma transferência possível com os saldos informados." : "Os saldos cobrem as saídas do dia. Nada a transferir."}</p>`;
+
+  const v = (c, classe = "") => `<td class="${classe}${c != null && c < 0 ? " neg" : ""}">${c == null ? "—" : c === 0 ? "-" : reais(c)}</td>`;
+  const linhas = r.posicoes.map((p) => {
+    const [texto, cor] = SITUACAO_TRANSF[p.situacao];
+    const contas = p.contas > 1 ? `<span class="transf-contas" title="${esc(p.detalhe.map((d) => `${d.banco} ${d.conta}: ${reais(d.valor)}`).join("\n") || "Nenhum saldo informado")}">${p.preenchidas} de ${p.contas} contas</span>` : "";
+    return `<tr><th scope="row">${esc(p.nome)}${contas}</th>${v(p.saldo)}${v(p.saida)}${v(p.antes)}${v(p.recebe, "pos")}${v(p.envia)}` +
+      `${v(p.final, "forte")}<td><span class="transf-selo ${cor}">${texto}</span></td></tr>`;
+  }).join("");
+  $("transf-corpo").innerHTML = `<h3 class="transf-sub">A programar, nesta ordem</h3>${lista}` +
+    `<h3 class="transf-sub">Posição por empresa</h3><div class="transf-rolagem" tabindex="0" role="region" aria-label="Posição por empresa"><table class="transf-tabela">` +
+    `<thead><tr><th scope="col">Empresa</th><th scope="col">Saldo</th><th scope="col">Saídas</th><th scope="col">Sem transferir</th><th scope="col">Recebe</th><th scope="col">Envia</th><th scope="col">Fecha o dia</th><th scope="col">Situação</th></tr></thead>` +
+    `<tbody>${linhas}</tbody></table></div>` +
+    `<details class="transf-conversa"><summary>Quem pode transferir para quem</summary><dl>${ORDEM.map((c) =>
+      `<div><dt>${nome(c)}</dt><dd>${CONVERSA[c].map(nome).join(", ")}</dd></div>`).join("")}</dl></details>`;
+}
+
+const ABAS = ["fluxo", "saldo", "transf"];
 /** Troca de aba. Ao voltar para o Fluxo de Caixa a tela é redesenhada (as medidas das colunas só valem com a aba visível). */
 function trocarAba(nome) {
-  if (!$("aba-saldo") || (nome !== "fluxo" && nome !== "saldo")) return;
+  if (!ABAS.includes(nome) || !$(`aba-${nome}`)) return;
   estado.aba = nome;
-  const saldo = nome === "saldo";
-  $("aba-fluxo").classList.toggle("oculto", saldo);
-  $("aba-saldo").classList.toggle("oculto", !saldo);
-  for (const [id, ativa] of [["aba-btn-fluxo", !saldo], ["aba-btn-saldo", saldo]]) {
-    $(id).setAttribute("aria-selected", String(ativa));
-    $(id).tabIndex = ativa ? 0 : -1;
+  for (const n of ABAS) {
+    if (!$(`aba-${n}`)) continue;
+    $(`aba-${n}`).classList.toggle("oculto", n !== nome);
+    $(`aba-btn-${n}`).setAttribute("aria-selected", String(n === nome));
+    $(`aba-btn-${n}`).tabIndex = n === nome ? 0 : -1;
   }
-  if (saldo) {
-    if ($("lanc-dialogo")) abrirDialogo(false);
-    fecharDetalhe();
-    desenharSaldo();
-  } else {
-    desenhar();
-  }
+  if (nome === "fluxo") { desenhar(); return; }
+  if ($("lanc-dialogo")) abrirDialogo(false);
+  fecharDetalhe();
+  if (nome === "saldo") desenharSaldo(); else desenharTransf();
 }
 
 async function salvarDebito(deb, arquivo) {
@@ -593,13 +675,13 @@ async function importar(arquivo) {
   try {
     const salvos = await salvar(resultado.datas, nome);
     for (const l of salvos) {
-      estado.datas.set(l.data_relatorio, { iso: l.data_relatorio, empresas: l.empresas, arquivo: l.arquivo,
+      estado.datas.set(l.data_relatorio, { iso: l.data_relatorio, empresas: comNomes(l.empresas), arquivo: l.arquivo,
         atualizado_em: l.atualizado_em });
     }
   } catch (e) {
     erroSalvar = e;
     for (const d of resultado.datas) {
-      estado.datas.set(d.iso, { iso: d.iso, empresas: d.empresas, arquivo: nome, atualizado_em: null, naoSalvo: true });
+      estado.datas.set(d.iso, { iso: d.iso, empresas: comNomes(d.empresas), arquivo: nome, atualizado_em: null, naoSalvo: true });
     }
   }
   solta.classList.remove("lendo");
@@ -631,7 +713,7 @@ async function importarDebito(deb, nome) {
   try {
     const salvos = await salvarDebito(deb, nome);
     const l = salvos[0];
-    estado.debitos.set(l.data_relatorio, { iso: l.data_relatorio, empresas: l.empresas, arquivo: l.arquivo, atualizado_em: l.atualizado_em });
+    estado.debitos.set(l.data_relatorio, { iso: l.data_relatorio, empresas: comNomes(l.empresas), arquivo: l.arquivo, atualizado_em: l.atualizado_em });
   } catch (e) {
     erroSalvar = e;
     estado.debitos.set(deb.iso, { iso: deb.iso, empresas: deb.empresas, arquivo: nome, naoSalvo: true });
@@ -678,7 +760,7 @@ function desenhar() {
     $("cartao-resumo")?.classList.add("oculto");
     $("validacao")?.classList.add("oculto");
     $("painel-lanc")?.classList.add("oculto");
-    desenharSaldo();
+    desenharSaldo(); desenharTransf();
     return;
   }
   cartao.classList.remove("oculto");
@@ -723,7 +805,7 @@ function desenhar() {
     : `<tr><td colspan="2" class="vazio">Nenhuma empresa com saída em ${esc(rotuloIso(reg.iso))}.</td></tr>`;
   // as medidas da tabela resumo só valem com a aba Fluxo de Caixa visível; ao voltar para ela, trocarAba() redesenha
   if (estado.aba === "fluxo") desenharResumo(reg);
-  desenharSaldo();
+  desenharSaldo(); desenharTransf();
 }
 
 /** Exportar para Excel: gera o .xlsx da tabela resumo da data aberta (exportar.js) e baixa no navegador. */
@@ -1273,9 +1355,23 @@ function ligarTela() {
     ligar("aba-btn-saldo", () => trocarAba("saldo"));
     $("aba-btn-fluxo").parentElement.addEventListener("keydown", (ev) => {
       if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
-      const vai = estado.aba === "fluxo" ? "saldo" : "fluxo";
-      trocarAba(vai); $(vai === "saldo" ? "aba-btn-saldo" : "aba-btn-fluxo").focus();
+      const nomes = ABAS.filter((n) => $(`aba-${n}`));
+      const vai = nomes[(nomes.indexOf(estado.aba) + (ev.key === "ArrowRight" ? 1 : nomes.length - 1)) % nomes.length];
+      trocarAba(vai); $(`aba-btn-${vai}`).focus();
     });
+    if ($("aba-transf")) {
+      ligar("aba-btn-transf", () => trocarAba("transf"));
+      ligar("transf-ant", () => { estado.inicioDatas = Math.max(0, estado.inicioDatas - visiveis()); desenharFaixaDatas("transf"); });
+      ligar("transf-prox", () => { estado.inicioDatas += visiveis(); desenharFaixaDatas("transf"); });
+      $("transf-datas").addEventListener("click", (ev) => {
+        const b = ev.target.closest(".data-btn");
+        if (b) { estado.atual = b.dataset.iso; desenhar(); }
+      });
+      $("aba-transf").addEventListener("click", (ev) => {
+        if (!ev.target.closest(".transf-ir-saldo")) return;
+        trocarAba("saldo"); $("aba-btn-saldo").focus();
+      });
+    }
     ligar("saldo-ant", () => { estado.inicioDatas = Math.max(0, estado.inicioDatas - visiveis()); desenharSaldo(); });
     ligar("saldo-prox", () => { estado.inicioDatas += visiveis(); desenharSaldo(); });
     $("saldo-datas").addEventListener("click", (ev) => {

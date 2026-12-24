@@ -62,6 +62,7 @@
   <div class="abas" role="tablist" aria-label="Abas do Controle Bancário">
     <button type="button" class="aba" role="tab" id="aba-btn-fluxo" aria-selected="true" aria-controls="aba-fluxo">Fluxo de Caixa</button>
     <button type="button" class="aba" role="tab" id="aba-btn-saldo" aria-selected="false" aria-controls="aba-saldo" tabindex="-1">Saldo do Dia</button>
+    <button type="button" class="aba" role="tab" id="aba-btn-transf" aria-selected="false" aria-controls="aba-transf" tabindex="-1">Fluxo de Transferência</button>
   </div>
 
   <div id="aba-fluxo" role="tabpanel" aria-labelledby="aba-btn-fluxo">
@@ -243,6 +244,28 @@
         </div>
         <div class="saldo-lista" id="saldo-lista" role="list"></div>
       </div>
+    </section>
+  </div>
+
+  <!-- Fluxo de Transferência (24/12/2026, pedido do Rocha): saídas do Fluxo de Caixa × saldos do Saldo do Dia → transferências
+       entre empresas a programar, só entre as que se conversam (transferencias.js). -->
+  <div id="aba-transf" class="oculto" role="tabpanel" aria-labelledby="aba-btn-transf">
+    <section class="cartao saldo-cartao" aria-labelledby="transf-titulo">
+      <div class="saldo-topo">
+        <div>
+          <h2 id="transf-titulo">Transferências</h2>
+          <p class="tabela-total" id="transf-total"></p>
+        </div>
+        <span class="pilula" id="transf-contagem"></span>
+      </div>
+      <div class="datas-nav saldo-datas oculto" id="transf-datas-nav">
+        <button type="button" class="seta" id="transf-ant" aria-label="Datas anteriores" title="Datas anteriores"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <div class="datas" id="transf-datas" role="group" aria-label="Data das transferências"></div>
+        <button type="button" class="seta" id="transf-prox" aria-label="Próximas datas" title="Próximas datas"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+      <p class="saldo-info" id="transf-info"></p>
+      <div id="transf-msg" aria-live="polite"></div>
+      <div id="transf-corpo"></div>
     </section>
   </div>
 </main>
