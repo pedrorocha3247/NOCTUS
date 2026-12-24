@@ -37,6 +37,17 @@ const STATUS_ANTIGOS = {
   "Em dúvida": "Aguardando esclarecimentos",
   Devolvido: "Recusado",
 };
+/**
+ * Quantas solicitações do lote estão em "Aguardando esclarecimentos" (24/12/2026,
+ * pedido do Rocha): com alguma assim, a empresa toda conferida fica azul, não verde.
+ * Só conta quem ainda está na lista. noctus_conf_resumo (banco) usa a mesma regra.
+ */
+const ESCLARECER = "Aguardando esclarecimentos";
+const contarAguardando = (v) => (v.solicitacoes || []).filter((s) => {
+  const st = v.pareceres?.[s.sn]?.status;
+  return (STATUS_ANTIGOS[st] || st) === ESCLARECER;
+}).length;
+const textoAguardando = (n) => `${n} aguardando esclarecimentos`;
 const idDoStatus = (v) => (STATUS.find((s) => s.valor === v) || {}).id || "";
 const CHAVE = "noctus.conferencia";
 const CHAVE_ANTIGA = "sipep.conferencia";
@@ -419,7 +430,8 @@ function lotesSalvos() {
       const v = lerJSON(chave);
       out.push({ chave, meta: v.meta, data: v.meta?.dataInicio || "sem data",
                  empresa: nomeEmpresa(v.meta), total: v.solicitacoes.length,
-                 feitos: Object.values(v.pareceres || {}).filter((p) => p.status).length });
+                 feitos: Object.values(v.pareceres || {}).filter((p) => p.status).length,
+                 aguardando: contarAguardando(v) });
       vistas.add(chave);
     } catch (e) { /* entrada corrompida: ignora */ }
   }
@@ -427,7 +439,8 @@ function lotesSalvos() {
     const chave = chaveDaBase(base);
     if (vistas.has(chave) || !r?.meta) continue;
     out.push({ chave, meta: r.meta, data: r.meta.dataInicio || "sem data",
-               empresa: nomeEmpresa(r.meta), total: r.total || 0, feitos: r.feitos || 0 });
+               empresa: nomeEmpresa(r.meta), total: r.total || 0, feitos: r.feitos || 0,
+               aguardando: r.aguardando || 0 });
   }
   const ord = (d) => (d || "").split("/").reverse().join("-");
   return out.sort((a, b) => ord(b.data).localeCompare(ord(a.data)) ||
@@ -1236,9 +1249,10 @@ function renderRetomar(confirmando) {
         <button class="botao perigo" data-acao="remover" data-chave="${escAnexo(l.chave)}">Remover</button>
       </span>
     </div>` : `
-    <div class="lote${l.feitos === l.total ? " lote--completa" : ""}">
+    <div class="lote${l.feitos !== l.total ? "" : l.aguardando ? " lote--esclarecer" : " lote--completa"}">
       <span class="lote__id">${escAnexo(l.empresa)}
-        <span class="sub">${l.feitos} de ${l.total} conferidas</span></span>
+        <span class="sub">${l.feitos} de ${l.total} conferidas${
+          l.aguardando ? ` · ${textoAguardando(l.aguardando)}` : ""}</span></span>
       <span class="lote__acoes">
         <button class="botao fantasma" data-acao="resumo" data-chave="${escAnexo(l.chave)}"
                 title="Abrir o relatório de pareceres deste dia">Ver resumo</button>
@@ -1261,6 +1275,7 @@ function renderRetomar(confirmando) {
     visiveis.map((d) => {
       const aberto = diasAbertos[d.data];
       const pend = d.lotes.filter((l) => l.feitos < l.total).length;
+      const esclarecer = d.lotes.reduce((n, l) => n + (l.aguardando || 0), 0);
       return `
       <div class="dia">
         <div class="dia__cab">
@@ -1269,7 +1284,8 @@ function renderRetomar(confirmando) {
             <span class="dia__seta">${aberto ? "▾" : "▸"}</span>${d.data}
             <span class="sub">${d.lotes.length === 1 ? "1 empresa"
                                                      : d.lotes.length + " empresas"}${
-              aberto ? "" : pend ? ` · ${pend} em aberto` : " · tudo conferido"}</span>
+              aberto ? "" : (pend ? ` · ${pend} em aberto` : esclarecer ? "" : " · tudo conferido") +
+                           (esclarecer ? ` · ${textoAguardando(esclarecer)}` : "")}</span>
           </button>
           <button class="dia__imprimir" data-acao="imprimir-dia" data-dia="${d.data}"
                   title="Gerar planilha com o resumo das empresas de ${d.data}">Imprimir</button>
@@ -1861,7 +1877,9 @@ function mostrarResumo() {
 
   $("res-pendencia").innerHTML = contagem[SEM_STATUS]
     ? `<div class="alerta">${contagem[SEM_STATUS]} solicitação(ões) ainda sem status.</div>`
-    : `<div class="alerta ok">Todas as solicitações conferidas.</div>`;
+    : contagem[ESCLARECER]
+      ? `<div class="alerta esclarecer">Todas as solicitações conferidas, ${textoAguardando(contagem[ESCLARECER])}.</div>`
+      : `<div class="alerta ok">Todas as solicitações conferidas.</div>`;
 
   const apontadas = estado.itens.filter(temApontamentoOriginal).length;
   $("res-filtros").innerHTML =
@@ -3421,6 +3439,7 @@ function gravarIndice(ind) {
 const resumoDoLote = (v) => ({
   meta: v.meta, total: (v.solicitacoes || []).length,
   feitos: Object.values(v.pareceres || {}).filter((p) => p?.status).length,
+  aguardando: contarAguardando(v),
   salvoEm: v.salvoEm || 0,
 });
 /**
@@ -3945,7 +3964,7 @@ async function sincronizarTudo() {
         }
         continue;
       }
-      indice[r.chave] = { meta: r.meta, total: r.total, feitos: r.feitos, salvoEm: salvoRemoto, srv: salvoRemoto };
+      indice[r.chave] = { meta: r.meta, total: r.total, feitos: r.feitos, aguardando: r.aguardando || 0, salvoEm: salvoRemoto, srv: salvoRemoto };
       if (!local) continue;                          // só no servidor: abre sob demanda
       const salvoLocal = local.salvoEm || 0;
       if (salvoRemoto > salvoLocal) {
