@@ -443,3 +443,57 @@ h2{font-size:.95rem;font-weight:700;margin:0 0 1rem;letter-spacing:-.01em}
   .saldo-banco{grid-column:1}
   .abas .aba{padding:.6rem .8rem}
 }
+
+/* Fluxo de Transferência (24/12/2026): passo a passo das transferências e posição por empresa. */
+#transf-msg:not(:empty){padding:.8rem 1.5rem 0}
+#transf-msg .alerta{margin-bottom:.5rem}
+.transf-ir-saldo{border:0;background:none;padding:0;font:inherit;font-weight:700;color:inherit;text-decoration:underline;cursor:pointer}
+.transf-ir-saldo:focus-visible{outline:2px solid var(--color-blue);outline-offset:2px}
+.transf-sub{margin:1.4rem 1.5rem .6rem;font-size:.95rem;font-weight:700}
+.transf-vazio{margin:0 1.5rem;color:var(--color-text-secondary)}
+.transf-lista{list-style:none;margin:0;padding:0;border-top:1px solid var(--color-border)}
+.transf-item{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:.15rem .9rem;align-items:center;padding:.8rem 1.5rem;
+  border-bottom:1px solid var(--color-border)}
+.transf-item:nth-child(even){background:var(--cb-zebra)}
+.transf-n{grid-row:1/3;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;
+  background:var(--color-blue-dim);color:var(--cb-pilula-texto);font-size:.85rem;font-weight:700}
+.transf-rota{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .6rem;font-size:1rem}
+.transf-rota svg{flex:none;color:var(--color-green)}
+.transf-valor{font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.transf-motivo{grid-column:2/-1;font-size:.84rem;color:var(--color-text-secondary);font-variant-numeric:tabular-nums}
+.transf-motivo b{color:var(--color-text);font-weight:600}
+.transf-depois{display:inline-block;margin-left:.35rem;color:var(--color-warn);font-weight:600}
+.transf-rolagem{overflow-x:auto;border-top:1px solid var(--color-border);border-bottom:1px solid var(--color-border)}
+.transf-rolagem:focus-visible{outline:2px solid var(--color-blue);outline-offset:-2px}
+.transf-tabela{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
+.transf-tabela th,.transf-tabela td{padding:.55rem .7rem;text-align:right;white-space:nowrap}
+.transf-tabela th:first-child{padding-left:1.5rem;text-align:left}
+.transf-tabela td:last-child,.transf-tabela thead th:last-child{padding-right:1.5rem;text-align:left}
+.transf-tabela thead th{font-size:.75rem;font-weight:600;color:var(--color-text-secondary)}
+.transf-tabela tbody tr{border-top:1px solid var(--color-border)}
+.transf-tabela tbody tr:nth-child(even){background:var(--cb-zebra)}
+.transf-tabela .neg{color:var(--color-error)}
+.transf-tabela .forte{font-weight:700}
+.transf-contas{display:block;font-size:.74rem;font-weight:500;color:var(--color-text-secondary);cursor:help}
+.transf-selo{display:inline-block;padding:.15rem .55rem;border-radius:999px;font-size:.76rem;font-weight:600;
+  background:var(--color-surface-raised);color:var(--color-text-secondary)}
+.transf-selo.ok{background:var(--color-green-dim);color:var(--color-green-hover)}
+.transf-selo.azul{background:var(--color-blue-dim);color:var(--cb-pilula-texto)}
+.transf-selo.atencao{background:var(--color-warn-bg);color:var(--color-warn)}
+.transf-selo.ruim{background:var(--color-error-bg);color:var(--color-error)}
+.transf-conversa{padding:1rem 1.5rem 1.35rem;font-size:.86rem}
+.transf-conversa summary{cursor:pointer;font-weight:600;color:var(--color-text-secondary)}
+.transf-conversa summary:hover{color:var(--color-text)}
+.transf-conversa dl{margin:.8rem 0 0}
+.transf-conversa dl>div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:.8rem;padding:.3rem 0}
+.transf-conversa dt{font-weight:600}
+.transf-conversa dd{margin:0;color:var(--color-text-secondary)}
+@media (max-width:640px){
+  .abas{overflow-x:auto}
+  .abas .aba{white-space:nowrap}
+  .transf-sub,.transf-vazio{margin-left:1.1rem;margin-right:1.1rem}
+  #transf-msg:not(:empty),.transf-conversa{padding-left:1.1rem;padding-right:1.1rem}
+  .transf-item{grid-template-columns:32px minmax(0,1fr);padding:.8rem 1.1rem}
+  .transf-n{grid-row:1/4}
+  .transf-valor{grid-column:2}
+}
