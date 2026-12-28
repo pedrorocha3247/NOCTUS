@@ -14,9 +14,9 @@
  *   - A direção vem SEMPRE da coluna, nunca do texto do histórico. O texto
  *     entra só no alerta quando a coluna discorda dele, para o Rocha conferir.
  *
- * Estrutura do arquivo real de 30/10/2026 (Praia Verde, conta 1001283):
+ * Estrutura do arquivo real de 30/10/2026 (Praia Verde, uma conta):
  *   "13 - PRAIA VERDE EMPREENDIMENTOS E PARTICIPAÇÕES S.A"   ← empresa (código + nome)
- *   "Conta:  1001283 - BANCO ITAÚ - C/C 84.283-4"            ← conta do SCK
+ *   "Conta:  1000000 - BANCO ITAÚ - C/C 12.345-6"            ← conta do SCK
  *   "Data:  30/10/2026"      "Status:  EM ELABORAÇÃO"
  *   "Lançamentos Marcados" / "Lançamentos Não Marcados" / "Lançamentos Adicionados"
  *   cabeçalho: Data | RLC | Lin | Nº Doc. | Nº CNPJ | Contra Partida | Histórico | Débito | Crédito
@@ -222,7 +222,7 @@ export function lerConciliacaoSck(linhas) {
 
 const moeda = (v) => Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** "Conta:  1001283 - BANCO ITAÚ - C/C 84.283-4" → código do SCK, banco e número. */
+/** "Conta:  1000000 - BANCO ITAÚ - C/C 12.345-6" → código do SCK, banco e número. */
 export function lerLinhaConta(texto) {
   const t = limpo(texto).replace(/^Conta:\s*/i, "");
   const codigo = (/^(\d{3,10})\b/.exec(t) || [])[1] || "";

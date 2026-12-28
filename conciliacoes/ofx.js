@@ -5,7 +5,7 @@
  * as etiquetas de valor NÃO são fechadas (`<TRNAMT>12864.26` e quebra de linha),
  * então não dá para usar um leitor de XML. A leitura é por etiqueta, linha a linha.
  *
- * Três armadilhas do arquivo real de 30/10/2026 (Itaú, ag. 0262 c/c 84.283-4),
+ * Três armadilhas do arquivo real de 30/10/2026 (Itaú),
  * todas tratadas aqui:
  *
  *   1. SEM SINAL. Os 6 lançamentos vieram com TRNTYPE CREDIT e TRNAMT positivo,
@@ -85,7 +85,7 @@ export function lerDataOfx(bruto) {
   return { iso: `${m[1]}-${m[2]}-${m[3]}`, rotulo: `${pad2(dia)}/${pad2(mes)}/${ano}` };
 }
 
-/** "0262842834" na conta do Itaú é agência 0262 + conta 84283-4 (sem o traço). */
+/** "0000123456" na conta do Itaú é agência 0000 + conta 12345-6 (sem o traço). */
 export function separarContaItau(acctid, bankid) {
   const so = String(acctid || "").replace(/\D/g, "");
   if (String(bankid || "").replace(/\D/g, "").replace(/^0+/, "") !== "341" || so.length < 8) return null;

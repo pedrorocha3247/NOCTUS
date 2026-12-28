@@ -23,6 +23,7 @@ import { montarConciliacao, conferirConta, rotuloConta } from "./comparar.js";
 import { comporDiferenca, composicaoParaGravar } from "./composicao.js";
 import { linhasImportacao, planilhaImportacao, nomeArquivoImportacao } from "./importacao.js";
 import { empresasHabilitadas, contaPorId } from "./contas-sck.js";
+import { carregarCadastros } from "../conferencia/cadastros.js";
 
 const SB_URL = "https://wyyqjlwzphlhnplmirlg.supabase.co";
 const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind5eXFqbHd6cGhsaG5wbG1pcmxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMTU0MDcsImV4cCI6MjA5OTc5MTQwN30.8TEY_BZAm7P9vwuU0Eh5jzw6rgzcPOpTXk_gBU5FQJc";
@@ -697,6 +698,12 @@ function ligarTela() {
   $("em-desenvolvimento").classList.add("oculto");
   $("modulo").classList.remove("oculto");
   liberarAviso();
+  // 28/12/2026: as contas da empresa vêm do banco; sem elas não há o que escolher
+  try { await carregarCadastros(servidor); } catch (e) {
+    $("modulo").innerHTML = alerta("erro", esc(msgErro(e, "Não consegui carregar os cadastros da empresa. Recarregue a página")));
+    $("modulo").addEventListener("click", (ev) => ev.target.closest(".alerta__x")?.closest(".alerta").remove());
+    return;
+  }
   ligarTela();
 })().catch(() => liberarAviso());
 

@@ -11,6 +11,7 @@ import * as pdfjsLib from "../conferencia/vendor/pdf.min.mjs";
 import { parseRelatorio, parseRelatorioExcel } from "./parser.js";
 import { verificarPoder } from "./poderes.js";
 import { rotuloEmpresa } from "./contas.js";
+import { carregarCadastros, cadastrosProntos } from "./cadastros.js";
 import { aplicarDuplicidades } from "./duplicidade.js";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -818,8 +819,10 @@ function calcularPoderes(meta, solicitacoes) {
     // sozinho (empresa sem relação de poderes carregada) — não precisa de
     // tratamento especial aqui.
     const empresaCodigo = s.empresaCodigo || meta.empresaCodigo;
-    s.alertaPoder = verificarPoder(empresaCodigo, s.competente,
-                                   s.poder, s.valor, otn);
+    // sem a relação de poderes (servidor fora do ar), o apontamento já salvo é MANTIDO: apagar pareceria "poder ok".
+    // Relatório novo nem chega aqui sem ela (ver processar).
+    if (cadastrosProntos())
+      s.alertaPoder = verificarPoder(empresaCodigo, s.competente, s.poder, s.valor, otn);
     s.alerta10otn = s.valor > otn * LIMITE_OTN_UNICO
       ? "Solicitação ultrapassa a 10 OTN" : null;
   }
@@ -851,7 +854,7 @@ async function carregarUsuarios(aviso) {
   }
   try {
     const r = await fetch(
-      `${SB_URL}/rest/v1/usuarios_noctus?select=username,display_name,roles,created_at&order=created_at.asc`,
+      `${SB_URL}/rest/v1/usuarios_noctus?select=username,display_name,roles,created_at,aprovado&order=created_at.asc`,
       { headers: { apikey: SB_KEY, Authorization: `Bearer ${sessaoAtual().accessToken}` } });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const lista = await r.json();
@@ -886,7 +889,14 @@ function renderUsuarios(lista, aviso, confirmando, ocupado) {
     const rotulo = adm ? "Administrador" : "Usuário";
     const novo = adm ? "Usuário" : "Administrador";
     let acao = "";
-    if (confirmando === "perfil:" + u.username) {
+    const liberado = adm || u.aprovado === true;
+    if (confirmando === "acesso:" + u.username) {
+      acao = ocupado
+        ? `<span class="sub">Alterando...</span>`
+        : `<span class="usuarios__confirma">${liberado ? "Bloquear" : "Liberar"} os dados da empresa para ${nome}?
+            <button type="button" class="botao primario pequeno" data-usr-acao="confirmar-acesso" data-usr="${usr}" data-liberar="${liberado ? "nao" : "sim"}">Confirmar</button>
+            <button type="button" class="botao fantasma pequeno" data-usr-acao="cancelar">Cancelar</button></span>`;
+    } else if (confirmando === "perfil:" + u.username) {
       acao = ocupado
         ? `<span class="sub">Alterando...</span>`
         : `<span class="usuarios__confirma">Tornar ${nome} ${novo}?
@@ -909,19 +919,26 @@ function renderUsuarios(lista, aviso, confirmando, ocupado) {
       : `<button type="button" class="usuarios__perfil usuarios__perfil--botao${adm ? " usuarios__perfil--adm" : ""}"
            data-usr-acao="perfil" data-usr="${usr}" title="Clique para tornar ${novo}"
            aria-label="Perfil de ${nome}: ${rotulo}. Clique para tornar ${novo}">${rotulo}<span aria-hidden="true" class="usuarios__perfil-seta">⇄</span></button>`;
+    // 28/12/2026: quem se cadastra só lê contas, poderes, CNPJs e valores de remessa depois de liberado aqui
+    const acesso = adm
+      ? `<span class="usuarios__perfil usuarios__perfil--adm" title="Administrador sempre tem acesso">Liberado</span>`
+      : `<button type="button" class="usuarios__perfil usuarios__perfil--botao${liberado ? " usuarios__perfil--adm" : ""}"
+           data-usr-acao="acesso" data-usr="${usr}" title="Clique para ${liberado ? "bloquear" : "liberar"}"
+           aria-label="Acesso de ${nome} aos dados da empresa: ${liberado ? "liberado" : "pendente"}. Clique para ${liberado ? "bloquear" : "liberar"}">${liberado ? "Liberado" : "Pendente"}<span aria-hidden="true" class="usuarios__perfil-seta">⇄</span></button>`;
     return `<tr><td>${nome}</td>
       <td class="usuarios__user">${usr}</td>
       <td>${perfil}</td>
+      <td>${acesso}</td>
       <td>${escAnexo(data)}</td>
       <td class="usuarios__acao">${acao}</td></tr>`;
   }).join("");
   caixa.innerHTML = `${aviso ? `<div class="alerta usuarios__aviso ${aviso.erro ? "erro" : "ok"}" role="status">${escAnexo(aviso.texto)}
       <button type="button" class="alerta__x" data-usr-aviso-x title="Dispensar" aria-label="Dispensar mensagem">✕</button></div>` : ""}
     <table class="usuarios-tabela">
-      <thead><tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Cadastro</th><th></th></tr></thead>
+      <thead><tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Acesso aos dados</th><th>Cadastro</th><th></th></tr></thead>
       <tbody>${linhas}</tbody></table>
     <p class="sub">${lista.length} ${lista.length === 1 ? "usuário cadastrado" : "usuários cadastrados"}.
-      Clique no perfil de alguém para alterá-lo.</p>`;
+      Clique no perfil ou no acesso de alguém para alterá-lo. Cadastro novo nasce com acesso pendente.</p>`;
   caixa.onclick = async (ev) => {
     if (ev.target.closest("[data-usr-aviso-x]")) { caixa.querySelector(".usuarios__aviso")?.remove(); return; }
     const b = ev.target.closest("[data-usr-acao]");
@@ -929,6 +946,11 @@ function renderUsuarios(lista, aviso, confirmando, ocupado) {
     const a = b.dataset.usrAcao, usr = b.dataset.usr;
     if (a === "excluir") return renderUsuarios(lista, null, usr);
     if (a === "perfil") return renderUsuarios(lista, null, "perfil:" + usr);
+    if (a === "acesso") return renderUsuarios(lista, null, "acesso:" + usr);
+    if (a === "confirmar-acesso") {
+      renderUsuarios(lista, null, "acesso:" + usr, true);
+      return carregarUsuarios(await alterarAcesso(usr, b.dataset.liberar === "sim"));
+    }
     if (a === "cancelar") return renderUsuarios(lista);
     if (a === "confirmar") {
       renderUsuarios(lista, null, usr, true);
@@ -957,6 +979,21 @@ async function alterarPerfil(username, perfil) {
   } catch {
     return { erro: true, texto: "Não foi possível alterar o perfil. Verifique a conexão e tente de novo." };
   }
+}
+
+/** Libera ou bloqueia, no servidor, a leitura dos cadastros da empresa (28/12/2026). Vale na hora: não precisa entrar de novo. */
+async function alterarAcesso(username, aprovado) {
+  const falha = { erro: true, texto: "Não foi possível alterar o acesso. Verifique a conexão e tente de novo." };
+  try {
+    const r = await fetch(`${SB_URL}/functions/v1/noctus-admin-usuarios`, {
+      method: "POST",
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${sessaoAtual().accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ acao: "acesso", username, aprovado }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) return j.error ? { erro: true, texto: j.error } : falha;
+    return { texto: aprovado ? "Acesso liberado. A pessoa precisa só recarregar a página." : "Acesso bloqueado." };
+  } catch { return falha; }
 }
 
 /**
@@ -1588,6 +1625,12 @@ async function processar(arquivo) {
     return;
   }
   msg.innerHTML = `<div class="alerta">Lendo o relatório…</div>`;
+  // 28/12/2026: contas, poderes e CNPJs do grupo vêm do banco. Sem eles o relatório NÃO é importado: a conferência sairia
+  // sem os apontamentos de poder e de conta, com aparência de que está tudo certo.
+  try { await carregarCadastros(servidor); } catch (e) {
+    msg.innerHTML = `<div class="alerta erro">${escAnexo(msgErro(e, "O relatório não foi importado: não consegui carregar os cadastros da empresa"))}</div>`;
+    return;
+  }
   try {
     let dados;
     if (ehPdf) {
@@ -4073,6 +4116,7 @@ async function sincronizarTudo() {
 /** "Conferir"/"Ver resumo": pega a versão mais nova do servidor antes de abrir. */
 async function abrirLote(chave, destino) {
   const base = baseDaChave(chave);
+  try { await comPrazo(carregarCadastros(servidor), 8000); } catch { /* sem conexão: vale o apontamento já salvo */ }
   if (base) {
     try {
       const r = await comPrazo(baixarUm(base), 8000);
@@ -4127,6 +4171,12 @@ async function sincronizarOtn() {
 let prefsCarregadas = Promise.resolve();
 function iniciarSincronizacao() {
   prefsCarregadas = sincronizarPrefs();
+  carregarCadastros(servidor).then(() => {
+    if (estado.dados) { recalcularPoderes(); if (telaAtual === "revisao") render(); }
+  }).catch((e) => {
+    // usuário novo, ainda não liberado: avisa logo ao abrir, antes de a pessoa escolher o relatório
+    if (e?.naoLiberado) $("upload-msg").innerHTML = `<div class="alerta erro">${escAnexo(e.message)}</div>`;
+  });
   sincronizarOtn();
   sincronizarTudo();
   setInterval(() => { if (Object.keys(lerPendentes()).length) enviarPendentes(); }, 30 * 1000);

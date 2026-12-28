@@ -6,9 +6,8 @@
  *   - SÓ os PIX recebidos do extrato OFX (entrada, histórico "PIX RECEBIDO"),
  *     na data da conciliação. Nada de PIX enviado, pagamento, tarifa ou linha
  *     de saldo (SALDO ANTERIOR / SALDO TOTAL DISPONÍVEL DIA).
- *   - Débito (conta) = o código da conta no SCK do relatório importado (1001283
- *     na Praia Verde); Valor e Data exatamente como no OFX; Histórico no formato
- *     "PIX RECEBIDO 30/10 - AFE GESTAO COMERCIAL 40.248.519/0001-08".
+ *   - Débito (conta) = o código da conta no SCK do relatório importado ; Valor e Data exatamente como no OFX; Histórico no formato
+ *     "PIX RECEBIDO 30/10 - FULANO DE TAL 00.000.000/0001-91".
  *   - Layout EXATO da planilha modelo "Modelo planilha de importação - Depósitos":
  *     aba "Planilha1", colunas Débito | Valor | Data | Histórico, mesmos
  *     estilos, larguras, filtro e sem linhas de grade.
@@ -186,5 +185,5 @@ export function planilhaImportacao(linhas, agora = new Date()) {
   return zipSemCompressao(pecasPlanilha(linhas, agora));
 }
 
-/** "Importacao_PIX_1001283_2026-10-30.xlsx" */
+/** "Importacao_PIX_1000000_2026-10-30.xlsx" */
 export const nomeArquivoImportacao = (conta, dataIso) => `Importacao_PIX_${conta}_${dataIso}.xlsx`;

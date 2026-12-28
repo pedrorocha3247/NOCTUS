@@ -47,7 +47,7 @@
  * BANCO/AGÊNCIA/CONTA BANCÁRIA DO FAVORECIDO (campos `banco`, `agencia`,
  * `contaBancaria`, família A — TED/PIX/TRANSFERÊNCIA): até 29/09/2026 essas
  * três colunas eram lidas juntas, como uma única string `complemento`
- * ("1 - 4092-4 - 11955-5"), nunca exibida em lugar nenhum da tela. Separadas
+ * ("1 - 1234-5 - 12345-6"), nunca exibida em lugar nenhum da tela. Separadas
  * em 30/09/2026 pro painel "Dados Bancários" do conferidor (index.html/
  * conferencia.js), que fica escondido por padrão abaixo do campo Favorecido.
  * NÃO CONFUNDIR com contas.js/empresaPorConta(): aqui é o banco/agência/conta
@@ -128,7 +128,7 @@ const RE_TOTAL = /Total(?:\s+por\s+[^=]+?)?\s*==>\s+([\d.]+)\s+Solicitação\(õ
 // Cabeçalho de seção por banco: "<NOME DO BANCO OU FAVORECIDO> Ag. <cod> - C/C <cod>".
 // Nem todo cabeçalho começa com a palavra "BANCO" — em relatórios de mais de um
 // dia aparecem seções cujo "banco" é na verdade um favorecido recorrente, como
-// "MERCADOPAGO.COM REPRESENTACOES LTDA Ag. 0001 - C/C 67953790764". Exigir
+// "MERCADOPAGO.COM REPRESENTACOES LTDA Ag. 0001 - C/C 12345678901". Exigir
 // "BANCO " no início fazia essas seções nunca fecharem o bloco anterior, e os
 // totais de duas seções distintas eram somados como se fossem uma só — foi o
 // que impediu a validação de bater no relatório de 01 a 18/09/2026 (a seção do
@@ -245,7 +245,7 @@ function detectarColunas(palavrasHeader, palavrasPagina, yCentro) {
     // da família A, ver comentário grande logo abaixo de ancoras.forEach em
     // parseRelatorio()): até 30/09/2026 essa seção não tinha handler NENHUM
     // aqui (nem "BANCO" nem "OBSERVAÇÃO" davam match em "CHAVE PIX"), e o
-    // texto da chave (ex.: "CPF/CNPJ - 52831278000104") caía silenciosamente
+    // texto da chave (ex.: "CPF/CNPJ - 00000000000191") caía silenciosamente
     // dentro de `destinacao` — bug real, achado em 30/09/2026 junto com o
     // painel "Dados Bancários" (caso real: SN 1456140, novo.pdf/
     // GetRelatorio_74.pdf), não só uma lacuna cosmética: CORROMPIA o campo de
@@ -550,7 +550,7 @@ export async function parseRelatorio(arrayBuffer, pdfjsLib) {
       // "CHAVE ALEATÓRIA" — a chave em si fica na coluna seguinte) sempre que
       // o pagamento não foi feito pra uma conta bancária tradicional. Achado
       // em 30/09/2026 com um caso real (SN 1453021, formato antigo): o corte
-      // fixo de pixel produzia banco="CPF/CNPJ", agencia="- 53458300000185",
+      // fixo de pixel produzia banco="CPF/CNPJ", agencia="- 00000000000191",
       // contaBancaria="" — dado fabricado, não um banco/agência/conta de
       // verdade. Não dá pra prever de antemão todo tipo de chave (é texto
       // livre em alguns casos), então a defesa é por CONTEÚDO: código de
@@ -689,7 +689,7 @@ function marcarRepetidos(solicitacoes) {
 // pra separar blocos (ehCabecalhoBanco, acima): cada bloco de solicitações
 // começa com uma linha como
 //
-//   BANCO ITAU S/A Ag. 0262 - C/C 62.222-8
+//   BANCO ITAU S/A Ag. 0000 - C/C 12.345-6
 //
 // e o número da conta ali identifica a empresa via empresaPorConta()
 // (contas.js, tabela extraída da planilha de contas que o Rocha mandou).
@@ -738,9 +738,9 @@ const ROTULOS_COLUNA_EXCEL = {
 // simples manter os dois lados iguais.
 const normalizarRotuloExcel = (t) => String(t || "").toUpperCase().replace(/\s+/g, " ").trim();
 
-// "BANCO ITAU S/A Ag. 0262 - C/C 62.222-8" -> "62.222-8" (só o número da
+// "BANCO ITAU S/A Ag. 0000 - C/C 12.345-6" -> "12.345-6" (só o número da
 // conta importa pra empresaPorConta — ver contas.js: a normalização de lá
-// já tira ponto/espaço, então "62.222-8" e "62222 - 8" caem na mesma chave).
+// já tira ponto/espaço, então "12.345-6" e "12345 - 6" caem na mesma chave).
 const RE_CABECALHO_CONTA_EXCEL = /Ag\.\s*[0-9.\-\sxX]+?\s*-\s*C\/C\s*([0-9.\-\sxX]+)\s*$/i;
 
 /** Valor bruto de uma célula (null se vazia/inexistente). */

@@ -1,26 +1,15 @@
 /**
  * Conciliações Bancárias — NOCTUS. Quais contas estão habilitadas para conciliar.
  *
- * O cadastro de contas bancárias NÃO é refeito aqui: ele continua sendo o
- * contas.js da Conferência de Pagamentos (CONTAS_EMPRESA), que já tem as 33
- * contas do grupo com banco, agência, conta, CNPJ e o código oficial da empresa.
- * Este arquivo só acrescenta o que falta para a conciliação: o CÓDIGO DA CONTA
- * NO SCK, aquele que aparece na linha "Conta: 1001283 - BANCO ITAÚ - C/C 84.283-4"
- * do relatório.
+ * O cadastro de contas NÃO é refeito aqui: é o da Conferência (CONTAS_EMPRESA). Só se acrescenta o CÓDIGO DA CONTA NO SCK,
+ * que aparece na linha "Conta: 1000000 - BANCO ITAÚ - C/C 12.345-6" do relatório.
  *
- * Para habilitar uma conta nova basta acrescentar UMA LINHA em CODIGO_SCK_POR_CONTA.
- * Nada mais no módulo precisa mudar: a empresa aparece sozinha na tela, com a
- * conta nova embaixo dela.
- *
- * Primeira conta habilitada (02/11/2026, pedido do Rocha): Praia Verde, conta
- * 1001283 — Itaú, agência 0262, conta 84.283-4.
+ * Desde 28/12/2026 os dois vêm do banco (o site é público). Para habilitar uma conta nova, acrescente uma linha em
+ * config_noctus, chave "cadastro_contas", campo "sck": { "<agência>/<conta>" só com dígitos: "código no SCK" }.
+ * Nada mais no módulo precisa mudar: a empresa aparece sozinha na tela, com a conta nova embaixo dela.
  */
 import { CONTAS_EMPRESA } from "../conferencia/contas.js";
-
-/** "<agência>/<conta>" (só dígitos) → código da conta no SCK. */
-export const CODIGO_SCK_POR_CONTA = Object.freeze({
-  "0262/842834": "1001283",   // Praia Verde · Itaú 341
-});
+import { codigosSck } from "../conferencia/cadastros.js";
 
 const soDigitos = (v) => String(v ?? "").replace(/\D/g, "");
 const chaveConta = (agencia, conta) => `${soDigitos(agencia)}/${soDigitos(conta)}`;
@@ -36,9 +25,10 @@ export function codigoBanco(banco) {
  * O id é o próprio código do SCK, que é único por conta.
  */
 export function contasHabilitadas() {
+  const codigos = codigosSck();
   return CONTAS_EMPRESA
     .map((c) => {
-      const codigoSck = CODIGO_SCK_POR_CONTA[chaveConta(c.agencia, c.conta)];
+      const codigoSck = codigos[chaveConta(c.agencia, c.conta)];
       return codigoSck ? { ...c, codigoSck, id: codigoSck, banco3: codigoBanco(c.banco) } : null;
     })
     .filter(Boolean);

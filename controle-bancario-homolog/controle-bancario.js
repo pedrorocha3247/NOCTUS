@@ -39,7 +39,8 @@ import { ehRelatorioDebito, lerDebito, montarResumo, nomeEmpresaFluxo } from "./
 import { gerarXlsxResumo, nomeArquivoResumo } from "./exportar.js";
 import { CATEGORIAS, NOME_CATEGORIA, contasDaEmpresa, validarLancamento, somarPorCategoria, faltaJustificar,
          porEmpresa, situacaoDaEmpresa } from "./lancamentos.js";
-import { LINHAS_SALDO, IDS_SALDO, lerSaldo, formatarSaldo, somarSaldos, linhaCasaComBusca } from "./saldo.js";
+import { LINHAS_SALDO, IDS_SALDO, preencherContasSaldo, lerSaldo, formatarSaldo, somarSaldos, linhaCasaComBusca } from "./saldo.js";
+import { carregarCadastros, contasDoSaldo } from "../conferencia/cadastros.js";
 import { planejar, montarPosicoes, CONVERSA, NOMES, ORDEM } from "./transferencias.js";
 
 const SB_URL = "https://wyyqjlwzphlhnplmirlg.supabase.co";
@@ -1461,6 +1462,14 @@ async function iniciar() {
   if (confirmado === "falha") {
     $("upload-msg").innerHTML = alerta("erro", esc(msgErro(new Error("confirmação do usuário sem resposta"),
       "Não consegui carregar os relatórios já importados")));
+    return;
+  }
+  // 28/12/2026: contas da empresa vêm do banco; sem elas não dá para saber de quem é cada débito, então nada abre
+  try {
+    await carregarCadastros(servidor);
+    preencherContasSaldo(contasDoSaldo());
+  } catch (e) {
+    $("upload-msg").innerHTML = alerta("erro", esc(msgErro(e, "Não consegui carregar os cadastros da empresa. Recarregue a página")));
     return;
   }
   try {

@@ -546,6 +546,8 @@ kbd{background:var(--color-surface-raised);border:1px solid var(--color-border);
   .marca--nenhum{border-color:#999;color:#666!important;font-weight:400}
 }
 /* lista de usuários cadastrados (Configurações, só admin) */
+#cfg-usuarios-lista{overflow-x:auto;max-width:100%}
+.config-item--coluna>.config-item__texto{max-width:100%}   /* no celular a tabela rola dentro do quadro, sem empurrar a página */
 .usuarios-tabela{width:100%;border-collapse:collapse;font-size:.85rem}
 .usuarios-tabela th{font-size:.72rem;font-weight:600;color:var(--color-text-muted);letter-spacing:.02em;
   text-align:left;padding:.4rem .7rem;border-bottom:1px solid var(--color-border)}

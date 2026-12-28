@@ -26,7 +26,7 @@ export const CODIGO_FLUXO = Object.freeze({
  */
 export const nomeEmpresaFluxo = (nome) => String(nome ?? "").trim().replace(/^POSTO\s+(SB|PLAZA)\b/i, "POSTO PLAZA");
 const NOME_FLUXO_POR_CODIGO = Object.fromEntries(Object.entries(CODIGO_FLUXO).map(([n, c]) => [c, n]));
-const CODIGO_POR_NOME_CURTO = new Map(CONTAS_EMPRESA.map((c) => [c.empresa, c.codigo]));
+const codigoPorNomeCurto = () => new Map(CONTAS_EMPRESA.map((c) => [c.empresa, c.codigo]));   // na hora do uso: o cadastro vem do banco
 
 const r2 = (v) => Math.round(Number(v || 0) * 100) / 100;
 function aviso(msg) { const e = new Error(msg); e.aviso = true; return e; }
@@ -63,7 +63,7 @@ export function lerDebito(XLSX, buffer) {
     const item = { total, qtd: v.totaisLidos > 0 ? v.qtdRelatorio : v.qtdExtraida, soma: r2(v.valorExtraido),
                    confere: v.totaisLidos > 0 && v.confere === true };
     if (!nomeCurto) { semConta = item; continue; }
-    const codigo = CODIGO_POR_NOME_CURTO.get(nomeCurto) || null;
+    const codigo = codigoPorNomeCurto().get(nomeCurto) || null;
     empresas.push({ codigo, empresa: NOME_FLUXO_POR_CODIGO[codigo] || nomeCurto.toUpperCase(), ...item });
   }
   if (semConta) empresas.push({ codigo: null, empresa: "CONTA NÃO CADASTRADA", ...semConta });
