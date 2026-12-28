@@ -49,6 +49,9 @@ a:hover{color:var(--color-blue-hover)}
 
 /* título + "Assistir ao anúncio" logo abaixo dele */
 .topo-titulo{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;min-width:0}
+/* empresa que está sendo conferida, logo abaixo do título (28/12/2026) */
+.topo-empresa{margin:0;font-size:.9rem;font-weight:700;letter-spacing:.04em;color:var(--color-green)}
+.topo-empresa[hidden]{display:none}
 .anuncio-link{display:inline-flex;align-items:center;gap:.4rem;padding:0;border:none;background:none;
   font:inherit;font-size:.8rem;font-weight:600;color:var(--color-green);cursor:pointer;
   transition:color var(--transition-fast)}
@@ -490,6 +493,7 @@ kbd{background:var(--color-surface-raised);border:1px solid var(--color-border);
   .topo{background:#fff;border-bottom:1px solid #999;padding:0 0 3mm;margin-bottom:5mm}
   .topo h1{color:#000;font-size:12pt}
   .topo h1 span{color:#555}
+  .topo-empresa{color:#000}
   .topo nav{display:none}
   .anuncio-link,.anuncio-modal{display:none!important}
 
