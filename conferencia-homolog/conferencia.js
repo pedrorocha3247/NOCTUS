@@ -1950,6 +1950,8 @@ function sincronizarFiltros() {
   if (chaveDosFiltros) filtrosPorConferencia.set(chaveDosFiltros, { filtro, filtroStatus, busca });
   ({ filtro, filtroStatus, busca } = filtrosPorConferencia.get(nova) || { filtro: null, filtroStatus: null, busca: "" });
   chaveDosFiltros = nova;
+  modoSelecao = false;
+  limparLote();
   const campo = $("res-busca");
   if (campo) campo.value = busca;
 }
@@ -1965,6 +1967,190 @@ let ultimoAberto = null;   // cartão de onde o conferidor foi aberto
  * abre no topo (irPara já faz window.scrollTo(0, 0)).
  */
 let voltarAoCartao = false;
+
+/* --------------------------------------------------- status em lote (28/12/2026) */
+/**
+ * Pedido do Rocha: "como podemos fazer para selecionar vários e colocar o status
+ * desejado? ... cansa marcar um a um". Duas travas de conferência:
+ *  - só entra no lote o que está na lista filtrada/buscada (nada escondido muda);
+ *  - nada é gravado sem a confirmação, que conta as que têm apontamento e as que
+ *    já têm outro status. O texto do parecer nunca é alterado.
+ */
+let modoSelecao = false;     // ligado pelo botão "Seleção"; fora dele a lista é a de sempre
+const selecionadas = new Set();
+let listaVisivel = [];       // o que o filtro e a busca deixaram na lista
+let ultimaMarcada = null;    // para o Shift+clique
+let statusPedido = "";       // aguardando a confirmação
+let loteFeito = null;        // o último lote aplicado, para o Desfazer
+
+function limparLote() {
+  selecionadas.clear(); ultimaMarcada = null; statusPedido = ""; loteFeito = null;
+}
+
+const marcadas = () => listaVisivel.filter((s) => selecionadas.has(s.sn));
+const plural = (n) => `${n} ${n === 1 ? "solicitação" : "solicitações"}`;
+
+/** Botão "Seleção", ao lado de "Ocultar". */
+function renderBotaoSelecao() {
+  let botao = $("btn-selecao");
+  if (!botao) {
+    const grupo = document.createElement("div");
+    grupo.className = "cabecalho-botoes";
+    botao = document.createElement("button");
+    botao.type = "button";
+    botao.id = "btn-selecao";
+    botao.className = "botao fantasma";
+    $("btn-lista").before(grupo);
+    grupo.append(botao, $("btn-lista"));
+    botao.onclick = () => {
+      modoSelecao = !modoSelecao;
+      limparLote();
+      if (modoSelecao && $("res-lista").hidden) $("btn-lista").click();
+      redesenharResumo();
+    };
+  }
+  botao.textContent = modoSelecao ? "Concluir seleção" : "Seleção";
+  botao.setAttribute("aria-pressed", String(modoSelecao));
+}
+
+/** Marca ou desmarca um cartão; com Shift, o intervalo desde o último. */
+function alternarCartao(sn, intervalo) {
+  const marcar = !selecionadas.has(sn);
+  const de = listaVisivel.findIndex((s) => s.sn === ultimaMarcada);
+  const ate = listaVisivel.findIndex((s) => s.sn === sn);
+  let faixa = intervalo && de >= 0
+    ? listaVisivel.slice(Math.min(de, ate), Math.max(de, ate) + 1) : [listaVisivel[ate]];
+  // com a lista recolhida, o intervalo não passa do que está à vista
+  if (!listaCompleta()) faixa = faixa.filter((s) => listaVisivel.indexOf(s) < LIMITE_LISTA);
+  marcarSelecao(faixa, marcar);
+  ultimaMarcada = sn;
+  atualizarSelecao();
+}
+
+/** Redesenha o Resumo sem mandar a página de volta para o topo. */
+function redesenharResumo() {
+  const y = window.scrollY;
+  mostrarResumo();
+  window.scrollTo(0, y);
+}
+
+function marcarSelecao(lista, marcar) {
+  for (const s of lista) marcar ? selecionadas.add(s.sn) : selecionadas.delete(s.sn);
+  statusPedido = ""; loteFeito = null;
+}
+
+/** Atualiza caixas e barra sem redesenhar os cartões (não perde o foco nem a rolagem). */
+function atualizarSelecao() {
+  for (const cartao of $("res-corpo").querySelectorAll(".parecer")) {
+    const on = selecionadas.has(cartao.dataset.sn);
+    cartao.classList.toggle("parecer--sel", on);
+    const caixa = cartao.querySelector(".parecer__sel");
+    if (caixa) caixa.checked = on;
+  }
+  renderLote();
+}
+
+function renderLote() {
+  let barra = $("res-selecao");
+  if (!barra) {
+    barra = document.createElement("div");
+    barra.id = "res-selecao";
+    barra.className = "selbar";
+    $("res-corpo").before(barra);
+    barra.onclick = cliqueNoLote;
+  }
+  const sel = marcadas();
+  const semApont = listaVisivel.filter((s) => !temApontamento(s));
+  if (!modoSelecao || (!listaVisivel.length && !loteFeito)) { barra.innerHTML = ""; return; }
+
+  const aviso = loteFeito
+    ? `<div class="selbar__linha selbar__feito" role="status">
+         <span>${plural(loteFeito.itens.length)} marcada${loteFeito.itens.length === 1 ? "" : "s"} como <b>${loteFeito.status}</b>.</span>
+         <button type="button" class="linkbtn" data-sel="desfazer">Desfazer</button>
+       </div>` : "";
+
+  const todas = sel.length > 0 && sel.length === listaVisivel.length;
+  let linha = !listaVisivel.length ? "" : `<div class="selbar__linha">
+      <label><input type="checkbox" data-sel="todas" ${todas ? "checked" : ""}>
+        ${sel.length ? `${sel.length} selecionada${sel.length === 1 ? "" : "s"} · R$ ${moeda(sel.reduce((t, s) => t + (s.valor || 0), 0))}`
+                     : `Selecionar todas (${listaVisivel.length})`}</label>
+      ${!sel.length && semApont.length && semApont.length < listaVisivel.length
+        ? `<button type="button" class="linkbtn" data-sel="sem-apontamento">só as sem apontamento (${semApont.length})</button>` : ""}
+      <div class="selbar__acoes"><span>Marcar como:</span>${STATUS.map((st) =>
+          `<button type="button" class="chip-st chip-st--${CLASSE_STATUS[st.valor]} on" data-status="${st.valor}"${
+            sel.length ? "" : " disabled"}>${st.valor === ESCLARECER ? "Aguardando" : st.valor}</button>`).join("")}
+        ${sel.length ? `<button type="button" class="linkbtn" data-sel="limpar">limpar</button>` : ""}</div>
+    </div>`;
+
+  if (statusPedido && sel.length) {
+    const apontadas = sel.filter(temApontamento).length;
+    const duplic = sel.filter((s) => (s.alertasDuplicidade || [])
+      .some((a) => !alertasOcultosDe(s.sn).includes(a))).length;
+    const trocadas = sel.filter((s) => estado.pareceres[s.sn]?.status &&
+      estado.pareceres[s.sn].status !== statusPedido).length;
+    const limpas = sel.length - apontadas;
+    linha += `<div class="selbar__pergunta">
+      <p>Marcar <b>${plural(sel.length)}</b> como <b>${statusPedido}</b>?</p>
+      ${apontadas ? `<p class="selbar__atencao">${apontadas} ${apontadas === 1 ? "tem" : "têm"} apontamento${
+          duplic ? ` (${duplic} de possível duplicidade)` : ""}.</p>` : ""}
+      ${trocadas ? `<p class="selbar__atencao">${trocadas} já ${trocadas === 1 ? "tem" : "têm"} outro status, que será trocado.</p>` : ""}
+      <div>
+        ${apontadas && limpas
+          ? `<button type="button" class="botao primario" data-sel="limpas">Só nas ${limpas} sem apontamento</button>
+             <button type="button" class="botao fantasma" data-sel="aplicar">Em todas as ${sel.length}</button>`
+          : `<button type="button" class="botao ${apontadas ? "fantasma" : "primario"}" data-sel="aplicar">${
+               apontadas ? "Marcar mesmo com apontamento" : "Confirmar"}</button>`}
+        <button type="button" class="linkbtn" data-sel="cancelar">cancelar</button>
+      </div>
+    </div>`;
+  }
+  barra.innerHTML = aviso + linha;
+  const caixa = barra.querySelector('[data-sel="todas"]');
+  if (caixa) caixa.indeterminate = sel.length > 0 && !todas;
+}
+
+function aplicarLote(alvos, status) {
+  const itens = [];
+  for (const s of alvos) {
+    const atual = estado.pareceres[s.sn] || { status: "", parecer: "" };
+    if (atual.status === status) continue;
+    itens.push({ sn: s.sn, antes: atual.status || "" });
+    estado.pareceres[s.sn] = { ...atual, status };
+  }
+  if (itens.length) salvar();
+  limparLote();
+  if (itens.length) loteFeito = { status, itens };
+  redesenharResumo();
+}
+
+function desfazerLote() {
+  if (!loteFeito) return;
+  for (const { sn, antes } of loteFeito.itens) {
+    const atual = estado.pareceres[sn];
+    // se o status foi mudado depois do lote, vale a mudança mais nova
+    if (atual?.status === loteFeito.status) estado.pareceres[sn] = { ...atual, status: antes };
+  }
+  salvar();
+  loteFeito = null;
+  redesenharResumo();
+}
+
+function cliqueNoLote(e) {
+  const st = e.target.closest("[data-status]");
+  if (st) { statusPedido = st.dataset.status; loteFeito = null; renderLote(); return; }
+  const acao = e.target.closest("[data-sel]")?.dataset.sel;
+  if (acao === "todas" || acao === "sem-apontamento") {
+    const marcar = acao === "sem-apontamento" || e.target.checked;
+    marcarSelecao(acao === "todas" ? listaVisivel : listaVisivel.filter((s) => !temApontamento(s)), marcar);
+    // o que entra no lote fica à vista: nada de aprovar o que está recolhido
+    if (marcar && !listaCompleta()) { definirListaCompleta(true); redesenharResumo(); }
+    else atualizarSelecao();
+  } else if (acao === "limpar") { limparLote(); atualizarSelecao(); }
+  else if (acao === "cancelar") { statusPedido = ""; renderLote(); }
+  else if (acao === "aplicar") aplicarLote(marcadas(), statusPedido);
+  else if (acao === "limpas") aplicarLote(marcadas().filter((s) => !temApontamento(s)), statusPedido);
+  else if (acao === "desfazer") desfazerLote();
+}
 
 function mostrarResumo() {
   sincronizarFiltros();   // busca e filtros são de cada conferência
@@ -2063,6 +2249,9 @@ function mostrarResumo() {
   const visiveis = naAba
     .filter((s) => !filtroStatus || statusDoItem(s) === filtroStatus)
     .filter((s) => !termoBusca || casaBusca(s));
+  listaVisivel = visiveis;
+  const naLista = new Set(visiveis.map((s) => s.sn));
+  for (const sn of selecionadas) if (!naLista.has(sn)) { selecionadas.delete(sn); statusPedido = ""; }
   $("res-qtd").textContent = `· ${visiveis.length}` +
     (filtro === APONTADAS ? " com apontamento" : filtro ? " em " + filtro : "") +
     (filtroStatus ? ` · ${filtroStatus.toLowerCase()}` : "") +
@@ -2077,10 +2266,12 @@ function mostrarResumo() {
     .map((s, idx) => {
       const p = estado.pareceres[s.sn] || {};
       return `<div class="parecer${p.status ? "" : " parecer--pendente"}${
-                   idx >= LIMITE_LISTA ? " parecer--alem" : ""}"
+                   idx >= LIMITE_LISTA ? " parecer--alem" : ""}${selecionadas.has(s.sn) ? " parecer--sel" : ""}"
                    data-sn="${esc(s.sn)}" role="button" tabindex="0"
-                   title="Abrir esta solicitação para conferir">
+                   title="${modoSelecao ? "Marcar ou desmarcar" : "Abrir esta solicitação para conferir"}">
         <div class="parecer__topo">
+          ${modoSelecao ? `<input type="checkbox" class="parecer__sel" ${selecionadas.has(s.sn) ? "checked" : ""}
+                 aria-label="Selecionar a solicitação ${esc(s.sn)}">` : ""}
           <span class="parecer__sn">${s.sn}</span>
           <span class="parecer__valor">R$ ${moeda(s.valor)}</span>
           ${p.status
@@ -2096,6 +2287,9 @@ function mostrarResumo() {
       </div>`;
     }).join("");
   $("res-corpo").classList.toggle("res-corpo--completa", listaCompleta());
+  $("res-corpo").classList.toggle("res-corpo--sel", modoSelecao);
+  renderBotaoSelecao();
+  renderLote();
   // botão criado aqui (uma vez) logo abaixo da lista, para não depender de
   // mudança no index.html
   let mais = $("res-mais");
@@ -2167,14 +2361,24 @@ function ligarResumo() {
   // clique em qualquer ponto do cartão abre a solicitação, mas sem atrapalhar
   // quem estiver só selecionando texto para copiar
   $("res-corpo").onclick = (e) => {
+    // no modo Seleção o cartão marca e desmarca; o "Abrir" continua abrindo
+    if (modoSelecao && !e.target.closest(".parecer__abrir")) {
+      const marcado = e.target.closest(".parecer");
+      if (marcado) alternarCartao(marcado.dataset.sn, e.shiftKey);
+      return;
+    }
     if (String(window.getSelection())) return;
     const cartao = e.target.closest(".parecer");
     if (cartao) abrirSolicitacao(cartao.dataset.sn);
   };
   $("res-corpo").onkeydown = (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
+    if (e.target.closest(".parecer__sel")) return;   // a barra de espaço marca a própria caixa
     const cartao = e.target.closest(".parecer");
-    if (cartao) { e.preventDefault(); abrirSolicitacao(cartao.dataset.sn); }
+    if (!cartao) return;
+    e.preventDefault();
+    if (modoSelecao) alternarCartao(cartao.dataset.sn, e.shiftKey);
+    else abrirSolicitacao(cartao.dataset.sn);
   };
   $("btn-voltar").onclick = () => { irPara("revisao"); render(); };
   $("btn-imprimir").onclick = () => window.print();

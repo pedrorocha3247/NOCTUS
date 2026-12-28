@@ -276,6 +276,28 @@ kbd{background:var(--color-surface-raised);border:1px solid var(--color-border);
 .parecer__topo .marca{margin-left:auto}
 .parecer__fav{font-size:.88rem;font-weight:600;line-height:1.35}
 .parecer__dest{font-size:.8rem;color:var(--color-text-secondary);line-height:1.4;margin-top:.15rem}
+/* status em lote no Resumo (28/12/2026): a barra acompanha a rolagem */
+.selbar{position:sticky;top:.5rem;z-index:5;margin:0 0 .7rem;padding:.6rem .85rem;border:1px solid var(--color-border);
+  border-radius:var(--radius-md);background:var(--color-surface);font-size:.82rem}
+.selbar:empty{display:none}
+.selbar__linha{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem .8rem}
+.selbar__linha + .selbar__linha{margin-top:.5rem}
+.selbar label{display:flex;align-items:center;gap:.6rem;cursor:pointer;font-weight:600}
+.selbar input[type=checkbox],.parecer__sel{width:1.1rem;height:1.1rem;margin:0;flex:none;cursor:pointer;accent-color:var(--color-green)}
+.selbar__acoes{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;margin-left:auto}
+.selbar__acoes .chip-st{cursor:pointer}
+.selbar__acoes .chip-st:disabled{opacity:.4;cursor:not-allowed}
+.cabecalho-botoes{display:flex;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}
+.cabecalho-botoes .botao{width:auto}
+.res-corpo--sel .parecer{user-select:none}
+.selbar__pergunta{margin-top:.6rem;padding-top:.6rem;border-top:1px solid var(--color-border)}
+.selbar__pergunta p{margin:0 0 .35rem}
+.selbar__atencao{color:var(--color-warn)}
+.selbar__pergunta div{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;margin-top:.5rem}
+.selbar__pergunta .botao{width:auto;padding:.45rem 1rem}
+.parecer--sel{border-color:var(--color-green)}
+.res-corpo--sel .parecer--pendente{opacity:1}   /* apagado, a caixa parecia desativada */
+@media print{.selbar,.parecer__sel{display:none!important}}
 /* neutro de proposito: verde aqui contradiz um parecer de recusa */
 .parecer__texto{margin-top:.5rem;padding:.45rem .6rem;border-left:2px solid var(--color-border);
   background:var(--color-surface);border-radius:0 var(--radius-sm) var(--radius-sm) 0;
