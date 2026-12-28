@@ -15,7 +15,16 @@
   try { if (localStorage.getItem("noctus.tema") === "claro") document.documentElement.dataset.tema = "claro"; } catch (e) {}
 </script>
 <script src="../noctus-erros.js"></script>
-<link rel="stylesheet" href="./remessas.css">
+<!-- versão dos arquivos: trocar TODOS os ?v= a cada publicação, senão o navegador mistura versão nova com antiga -->
+<script type="importmap">{"imports":{
+  "./comum.js": "./comum.js?v=20261228-d7e32d",
+  "./lista.js": "./lista.js?v=20261228-d7e32d",
+  "./python.js": "./python.js?v=20261228-d7e32d",
+  "./regras.js": "./regras.js?v=20261228-d7e32d",
+  "./relatorio.js": "./relatorio.js?v=20261228-d7e32d",
+  "./configuracao.js": "./configuracao.js?v=20261228-d7e32d"
+}}</script>
+<link rel="stylesheet" href="./remessas.css?v=20261228-d7e32d">
 </head>
 <body>
 
@@ -129,6 +138,6 @@
 </main>
 
 <noscript><p style="padding:2rem;text-align:center">Este módulo precisa de JavaScript ligado no navegador.</p></noscript>
-<script type="module" src="./remessas.js"></script>
+<script type="module" src="./remessas.js?v=20261228-d7e32d"></script>
 </body>
 </html>

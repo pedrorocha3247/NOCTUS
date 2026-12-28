@@ -170,18 +170,20 @@ select,.campo{min-height:40px;padding:.45rem .75rem;border:1px solid var(--color
 .so-icone{justify-content:center;width:40px;min-height:38px;padding:0}
 #tela-cfg:focus{outline:0}
 /* quadros empilhados, como na tela original */
-#tela-cfg{max-width:860px}
+#tela-cfg{max-width:780px}
 #tela-cfg h2.rotulo{margin:1.5rem 0 .55rem}
 #cfg-corpo>h2.rotulo:first-child{margin-top:0}
 .quadro{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-md);overflow:hidden}
 .quadro__texto{margin:0;padding:.8rem 1.1rem;border-bottom:1px solid var(--color-border);font-size:.85rem;color:var(--color-text-secondary)}
 .quadro__tabela{overflow-x:auto}
 .quadro .tabela{table-layout:fixed}
-.quadro .tabela th,.quadro .tabela td{padding:.5rem 1.1rem}
+.quadro .tabela th,.quadro .tabela td{padding:.3rem 1.1rem}
+.quadro .tabela thead th{padding-block:.55rem}
+#cfg-corpo .tabela tbody tr:hover{background:var(--color-surface-raised)}
 .quadro .tabela thead th{background:transparent}
 #cfg-corpo .tabela th:first-child{width:40%}
 #cfg-hist-corpo .tabela{table-layout:auto}
-.tabela .campo{width:108px;min-height:36px;padding:.3rem .6rem;text-align:right;font-variant-numeric:tabular-nums;background:var(--color-bg)}
+.tabela .campo{width:104px;min-height:32px;padding:.2rem .6rem;text-align:right;font-variant-numeric:tabular-nums;background:var(--color-bg)}
 .tabela .campo::-webkit-inner-spin-button{display:none} .tabela .campo{appearance:textfield}
 .tabela .campo:read-only{border-color:transparent;background:transparent}
 .tabela .campo.mudou{border-color:var(--mod-linha)}
@@ -209,7 +211,7 @@ select,.campo{min-height:40px;padding:.45rem .75rem;border:1px solid var(--color
   .acoes .botao,.res-baixar,.res-baixar select,.res-baixar .botao{width:100%}
 }
 @media (max-width:720px){
-  .quadro .tabela th,.quadro .tabela td{padding:.5rem .55rem}
+  .quadro .tabela th,.quadro .tabela td{padding:.35rem .55rem}
   .quadro .tabela thead th{white-space:normal}
   #cfg-corpo .tabela th:first-child{width:36%}
   .tabela .campo{width:100%;max-width:92px}

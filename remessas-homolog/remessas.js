@@ -16,7 +16,9 @@ const FALHA_LOCAL = "Tente de novo; se continuar, avise o Rocha.";
 let leitor = null;
 function prepararLeitor() {
   if (leitor) return leitor;
-  const w = new Worker(new URL("./leitor.js", import.meta.url), { type: "module" });
+  const endereco = new URL("./leitor.js", import.meta.url);
+  endereco.search = new URL(import.meta.url).search;          // ?v=… : o navegador não reaproveita um leitor antigo
+  const w = new Worker(endereco, { type: "module" });
   const espera = new Map();
   let n = 0;
   const l = { ler: (bytes) => l.pronto.then(() => new Promise((ok, falha) => { espera.set(++n, { ok, falha }); w.postMessage({ id: n, bytes }, [bytes]); })) };
