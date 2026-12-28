@@ -20,6 +20,7 @@ export function msgErro(e, oQueFalhou, padrao = MSG_FALHA) {
   if (e?.aviso) return e.message;
   if (e?.message === "sem-login") return `${oQueFalhou}: sua sessão expirou. Entre de novo no NOCTUS e repita a operação.`;
   try { window.NoctusErros?.registrar(e, oQueFalhou); } catch { /* sem registro, segue */ }
+  if (/^HTTP 4/.test(e?.message)) return `${oQueFalhou}. O servidor recusou o pedido e nada foi gravado. Se acontecer de novo, avise o Rocha.`;   // não é internet
   return `${oQueFalhou}. ${padrao}`;
 }
 const ICONE_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" ' +
@@ -52,6 +53,14 @@ async function renovarSessao() {
                    expiresAt: Date.now() + (d.expires_in || 3600) * 1000 };
     try { localStorage.setItem(CHAVE_SESSAO, JSON.stringify(nova)); } catch { /* segue com a sessão em memória */ }
     return nova;
+  } catch { return null; }
+}
+/** Identificador do login (uuid) que vem no token. O "id" guardado no perfil do navegador NÃO serve: é "1" ou o nome de usuário. */
+export function idDoLogin() {
+  try {
+    const p = sessaoGravada().accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { sub } = JSON.parse(atob(p));
+    return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sub) ? sub : null;
   } catch { return null; }
 }
 export async function temLogin() { return !!(sessaoAtual() || (await renovarSessao())); }

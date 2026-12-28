@@ -5,7 +5,7 @@
  * banco). O repositório é público, então os valores não são escritos aqui. Sem conseguir ler, o módulo NÃO valida: o sistema
  * original usava uma tabela antiga nesse caso e apontava divergência errada sem avisar.
  */
-import { $, esc, alerta, msgErro, servidor, sessaoGravada, ehAdministrador } from "./comum.js";
+import { $, esc, alerta, msgErro, servidor, sessaoGravada, idDoLogin, ehAdministrador } from "./comum.js";
 import { lerConfiguracao, alteracoes } from "./regras.js";
 
 const CHAVE = "remessas_validacao", MAX_HISTORICO = 50;
@@ -78,13 +78,13 @@ async function salvar() {
   if (!dif.length) { desenhar(); return; }
   $("cfg-salvar").disabled = true;
   try {
-    const agora = new Date(), u = sessaoGravada()?.user || {};
+    const agora = new Date(), u = sessaoGravada()?.user || {}, id = idDoLogin();
     const data = agora.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", "");
     const historico = [{ data, por: u.displayName || u.username || "", alteracoes: dif }, ...atual.historico].slice(0, MAX_HISTORICO);
     // só grava por cima da versão que está na tela: se outra pessoa salvou antes, nada muda
     const r = await servidor(`config_noctus?chave=eq.${CHAVE}&atualizado_em=eq.${encodeURIComponent(atual.versao)}&select=atualizado_em`, {
       method: "PATCH", headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ valor: { ...nova, historico }, atualizado_em: agora.toISOString(), ...(u.id ? { atualizado_por: u.id } : {}) }),
+      body: JSON.stringify({ valor: { ...nova, historico }, atualizado_em: agora.toISOString(), ...(id ? { atualizado_por: id } : {}) }),
     });
     const [linha] = await r.json();
     if (!linha) {
