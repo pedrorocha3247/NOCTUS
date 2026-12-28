@@ -114,14 +114,18 @@
 
 <!-- tela à parte, aberta pela engrenagem do topo (pedido do Rocha, 28/12/2026) -->
 <main id="tela-cfg" class="modulo oculto" aria-labelledby="titulo" tabindex="-1">
-    <section class="cartao">
-      <div id="cfg-corpo"><p class="sub">Carregando valores…</p></div>
-      <div class="acoes" id="cfg-acoes" hidden><p class="sub">Os valores passam a valer na próxima validação.</p>
-        <button type="button" class="botao" id="cfg-desfazer" disabled>Desfazer</button>
-        <button type="button" class="botao principal" id="cfg-salvar" disabled>Salvar</button></div>
-      <div class="msgs" id="msg-cfg" aria-live="polite"></div>
-      <details class="historico" id="cfg-historico" hidden><summary>Histórico de alterações</summary><div class="rolagem" id="cfg-hist-corpo"></div></details>
-    </section>
+  <!-- mesmos quadros da tela original: por empreendimento, encargos fixos, salvar e histórico (pedido do Rocha, 28/12/2026) -->
+  <div id="cfg-corpo"><p class="sub">Carregando valores…</p></div>
+  <div class="msgs" id="msg-cfg" aria-live="polite"></div>
+  <div class="quadro quadro-salvar" id="cfg-acoes" hidden>
+    <p class="sub">Os valores entram em vigor imediatamente após salvar.</p>
+    <button type="button" class="botao" id="cfg-desfazer" disabled>Desfazer</button>
+    <button type="button" class="botao principal" id="cfg-salvar" disabled>Salvar Configurações</button>
+  </div>
+  <details class="historico" id="cfg-historico" hidden>
+    <summary><span>Histórico de alterações</span></summary>
+    <div class="quadro rolagem" id="cfg-hist-corpo"></div>
+  </details>
 </main>
 
 <noscript><p style="padding:2rem;text-align:center">Este módulo precisa de JavaScript ligado no navegador.</p></noscript>

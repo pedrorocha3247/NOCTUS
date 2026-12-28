@@ -28,14 +28,17 @@ const campo = (chave, i, v, rotulo) => `<input type="number" step="0.01" min="0"
 
 function desenhar() {
   const { EMP_MAP, BASE_FIXOS } = atual.cfg;
-  $("cfg-corpo").innerHTML = `<div class="cfg-colunas"><div><h2>Por empreendimento</h2><p class="sub">Usados no tipo Boleto. Valores em R$.</p>
-    <div class="rolagem"><table class="tabela"><thead><tr><th scope="col">Empreendimento</th><th scope="col" class="num">Melhoramentos</th><th scope="col" class="num">Fundo de Transporte</th></tr></thead><tbody>` +
-    Object.entries(EMP_MAP).map(([e, v]) => `<tr><td><strong>${esc(e)}</strong></td><td class="num">${campo(`E|${e}`, "Melhoramentos", v.Melhoramentos, `${e}, Melhoramentos`)}</td>` +
-      `<td class="num">${campo(`E|${e}`, "Fundo de Transporte", v["Fundo de Transporte"], `${e}, Fundo de Transporte`)}</td></tr>`).join("") +
-    `</tbody></table></div></div><div><h2>Para todos</h2><p class="sub">Usados em Boleto e Débito/Crédito. O 2º valor é opcional.</p>
-    <div class="rolagem"><table class="tabela"><thead><tr><th scope="col">Encargo</th><th scope="col" class="num">1º valor</th><th scope="col" class="num">2º valor</th></tr></thead><tbody>` +
-    Object.entries(BASE_FIXOS).map(([n, v]) => `<tr><td>${esc(n)}</td><td class="num">${campo(`F|${n}`, 0, v[0], `${n}, 1º valor`)}</td><td class="num">${campo(`F|${n}`, 1, v[1], `${n}, 2º valor`)}</td></tr>`).join("") +
-    `</tbody></table></div></div></div>` + (admin ? "" : `<p class="sub" style="margin-top:1rem">Só administradores alteram estes valores.</p>`);
+  const quadro = (titulo, texto, colunas, linhas) => `<h2 class="rotulo">${titulo}</h2><section class="quadro"><p class="quadro__texto">${texto}</p>` +
+    `<div class="quadro__tabela"><table class="tabela"><thead><tr>${colunas.map((c, i) => `<th scope="col"${i ? ' class="num"' : ""}>${c}</th>`).join("")}</tr></thead><tbody>${linhas.join("")}</tbody></table></div></section>`;
+  $("cfg-corpo").innerHTML =
+    quadro("Valores por empreendimento", "Melhoramentos e Fundo de Transporte aplicados por empreendimento no modo Boleto.",
+      ["Empreendimento", "Melhoramentos (R$)", "Fundo de Transporte (R$)"],
+      Object.entries(EMP_MAP).map(([e, v]) => `<tr><td><strong>${esc(e)}</strong></td><td class="num">${campo(`E|${e}`, "Melhoramentos", v.Melhoramentos, `${e}, Melhoramentos`)}</td>` +
+        `<td class="num">${campo(`E|${e}`, "Fundo de Transporte", v["Fundo de Transporte"], `${e}, Fundo de Transporte`)}</td></tr>`)) +
+    quadro("Encargos fixos base", "Aplicados a todos os empreendimentos nos modos Boleto e Débito/Crédito. O 2º valor é opcional: preencha só quando o encargo aceita dois valores distintos.",
+      ["Encargo", "1º valor (R$)", "2º valor (R$)"],
+      Object.entries(BASE_FIXOS).map(([n, v]) => `<tr><td>${esc(n)}</td><td class="num">${campo(`F|${n}`, 0, v[0], `${n}, 1º valor`)}</td><td class="num">${campo(`F|${n}`, 1, v[1], `${n}, 2º valor`)}</td></tr>`)) +
+    (admin ? "" : `<p class="sub">Só administradores alteram estes valores.</p>`);
   $("cfg-acoes").hidden = !admin;
   const h = atual.historico;
   $("cfg-historico").hidden = false;
