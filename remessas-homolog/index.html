@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Remessas — NOCTUS</title>
-<meta name="description" content="Módulo Remessas do NOCTUS, em desenvolvimento.">
+<title>Remessas</title>
+<meta name="description" content="Validação e comparação de remessas no NOCTUS.">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/svg+xml" href="../favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,63 +15,111 @@
   try { if (localStorage.getItem("noctus.tema") === "claro") document.documentElement.dataset.tema = "claro"; } catch (e) {}
 </script>
 <script src="../noctus-erros.js"></script>
-<style>
-/* Página provisória (28/12/2026): o card do painel leva para cá. Tokens iguais aos da conferencia.css. */
-:root{
-  --color-bg:#0a0c10; --color-surface:#12151c; --color-surface-raised:#181c25; --color-border:#262b36;
-  --color-green:#1db06b; --color-green-dim:rgba(29,176,107,.12);
-  --color-blue:#2f6feb; --color-blue-dim:rgba(47,111,235,.12);
-  --color-text:#f2f4f8; --color-text-secondary:#9aa3b2;
-  --font-sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  --radius-md:10px; --radius-lg:16px; --transition-fast:.16s ease;
-  color-scheme:dark;
-}
-:root[data-tema="claro"]{
-  --color-bg:#f3f5f8; --color-surface:#ffffff; --color-surface-raised:#f1f3f6; --color-border:#d8dde5;
-  --color-green:#0f7f4b; --color-green-dim:rgba(15,127,75,.10);
-  --color-blue:#2563eb; --color-blue-dim:rgba(37,99,235,.10);
-  --color-text:#111827; --color-text-secondary:#4b5563;
-  color-scheme:light;
-}
-*,*::before,*::after{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--color-bg);color:var(--color-text);
-  font-family:var(--font-sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
-.topo{border-bottom:1px solid var(--color-border);background:var(--color-surface);padding:.9rem 1.5rem;
-  display:flex;align-items:center;justify-content:space-between;gap:1rem}
-.topo h1{font-size:1rem;font-weight:700;margin:0;letter-spacing:-.01em}
-.topo h1 span{color:var(--color-text-secondary);font-weight:500}
-.voltar{display:inline-flex;align-items:center;gap:.4rem;padding:.45rem .85rem;border:1px solid var(--color-border);
-  border-radius:var(--radius-md);background:var(--color-surface-raised);color:var(--color-text-secondary);
-  text-decoration:none;font-weight:600;white-space:nowrap;transition:all var(--transition-fast)}
-.voltar:hover{color:var(--color-text);border-color:var(--color-green);background:var(--color-green-dim)}
-main{flex:1;display:flex;align-items:center;justify-content:center;padding:2rem 1rem}
-.aviso{width:100%;max-width:460px;text-align:center;background:var(--color-surface);border:1px solid var(--color-border);
-  border-radius:var(--radius-lg);padding:2.5rem 1.75rem}
-.aviso .ico{width:64px;height:64px;margin:0 auto 1.25rem;border-radius:18px;display:flex;align-items:center;justify-content:center;
-  color:#ffffff;background:linear-gradient(135deg,#ec4899,#7c3aed)}
-.aviso h2{margin:0 0 .5rem;font-size:1.3rem;font-weight:700;letter-spacing:-.01em}
-.aviso p{margin:0 auto 1.6rem;max-width:340px;color:var(--color-text-secondary)}
-.aviso .voltar{min-height:44px;padding:0 1.1rem}
-@media (max-width:560px){.topo{padding:.8rem 1rem}.aviso{padding:2rem 1.25rem}}
-</style>
+<link rel="stylesheet" href="./remessas.css">
 </head>
 <body>
 
 <header class="topo">
-  <h1>Remessas <span>· NOCTUS</span></h1>
+  <h1>Remessas</h1>
   <a class="voltar" href="../#/">Voltar</a>
 </header>
 
-<main>
+<main id="sem-login" class="centro oculto">
   <section class="aviso" role="status">
-    <div class="ico" aria-hidden="true">
-      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M2 15h10"/><path d="M9 18l3-3-3-3"/></svg>
-    </div>
-    <h2>Módulo em desenvolvimento</h2>
-    <p>O módulo Remessas ainda está sendo construído. Assim que estiver pronto, ele abre por aqui.</p>
-    <a class="voltar" href="../#/">Voltar ao início</a>
+    <div class="ico" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14l2 2 4-4"/></svg></div>
+    <h2>Entre no NOCTUS</h2>
+    <p>Sua sessão terminou. Entre de novo para usar este módulo.</p>
+    <a class="voltar" href="../#/">Ir para a entrada</a>
   </section>
 </main>
 
+<main id="modulo" class="oculto">
+
+  <div class="abas" role="tablist" aria-label="Abas de Remessas" id="abas">
+    <button type="button" class="aba" role="tab" id="tab-validacao" data-aba="validacao" aria-controls="p-validacao">Validação</button>
+    <button type="button" class="aba" role="tab" id="tab-comparacao" data-aba="comparacao" aria-controls="p-comparacao">Comparação</button>
+    <button type="button" class="aba" role="tab" id="tab-configuracoes" data-aba="configuracoes" aria-controls="p-configuracoes">Configurações</button>
+  </div>
+
+  <div id="p-validacao" role="tabpanel" aria-labelledby="tab-validacao">
+    <section class="cartao">
+      <h2>Validar remessas</h2>
+      <span class="rotulo">Tipo de remessa</span>
+      <div class="escolha" role="radiogroup" aria-label="Tipo de remessa"><label><input type="radio" name="modo-val" value="boleto" checked><span>Boleto</span></label><label><input type="radio" name="modo-val" value="debito_credito"><span>Débito/Crédito</span></label><label><input type="radio" name="modo-val" value="ccb_realiza"><span>CCB/Realiza</span></label></div>
+      <div class="solta" id="solta-val" role="button" tabindex="0" aria-controls="arq-val">
+          <span class="solta__ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></span>
+          <strong>Clique ou arraste os PDFs da remessa</strong>
+          <span class="solta__ajuda">Pode enviar vários de uma vez, de um ou mais empreendimentos</span>
+        </div>
+        <input type="file" id="arq-val" class="oculto" accept=".pdf,application/pdf" multiple>
+        <ul class="arquivos" id="lista-val" aria-label="Arquivos escolhidos"></ul>
+      <div class="acoes"><p class="sub" id="nota-val"></p><button type="button" class="botao principal" id="btn-val" disabled>Validar</button></div>
+      <div class="msgs" id="msg-val" aria-live="polite"></div>
+    </section>
+    <section class="cartao" id="res-val" hidden tabindex="-1" aria-labelledby="res-val-tit">
+      <div class="res-topo"><div><h2 id="res-val-tit"></h2><p class="sub" id="res-val-sub"></p></div>
+      <div class="res-baixar">
+        <select id="formato-val" aria-label="Formato do relatório"><option value="consolidado">Um Excel com tudo</option><option value="por_emp">Divergências por empreendimento</option><option value="zip">Um Excel por PDF (.zip)</option></select>
+        <button type="button" class="botao principal" id="baixar-val">Baixar relatório</button>
+      </div></div>
+      <dl class="numeros" id="num-val"></dl>
+      <div class="msgs" id="avisos-val"></div>
+      <div id="tab-val"></div>
+    </section>
+  </div>
+
+  <div id="p-comparacao" role="tabpanel" aria-labelledby="tab-comparacao" hidden>
+    <section class="cartao">
+      <h2>Comparar remessas de dois meses</h2>
+      <span class="rotulo">Tipo de remessa</span>
+      <div class="escolha" role="radiogroup" aria-label="Tipo de remessa"><label><input type="radio" name="modo-comp" value="boleto" checked><span>Boleto</span></label><label><input type="radio" name="modo-comp" value="debito_credito"><span>Débito/Crédito</span></label><label><input type="radio" name="modo-comp" value="ccb_realiza"><span>CCB/Realiza</span></label></div>
+      <div class="dois-campos">
+        <div><span class="rotulo">Mês anterior</span>
+        <div class="solta" id="solta-ant" role="button" tabindex="0" aria-controls="arq-ant">
+          <span class="solta__ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></span>
+          <strong>Clique ou arraste os PDFs</strong>
+          <span class="solta__ajuda">Um ou mais arquivos</span>
+        </div>
+        <input type="file" id="arq-ant" class="oculto" accept=".pdf,application/pdf" multiple>
+        <ul class="arquivos" id="lista-ant" aria-label="Arquivos escolhidos"></ul></div>
+        <div><span class="rotulo">Mês atual</span>
+        <div class="solta" id="solta-atu" role="button" tabindex="0" aria-controls="arq-atu">
+          <span class="solta__ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></span>
+          <strong>Clique ou arraste os PDFs</strong>
+          <span class="solta__ajuda">Um ou mais arquivos</span>
+        </div>
+        <input type="file" id="arq-atu" class="oculto" accept=".pdf,application/pdf" multiple>
+        <ul class="arquivos" id="lista-atu" aria-label="Arquivos escolhidos"></ul></div>
+      </div>
+      <div class="acoes"><p class="sub"></p><button type="button" class="botao principal" id="btn-comp" disabled>Comparar</button></div>
+      <div class="msgs" id="msg-comp" aria-live="polite"></div>
+    </section>
+    <section class="cartao" id="res-comp" hidden tabindex="-1" aria-labelledby="res-comp-tit">
+      <div class="res-topo"><div><h2 id="res-comp-tit"></h2><p class="sub" id="res-comp-sub"></p></div>
+      <div class="res-baixar">
+        <select id="formato-comp" aria-label="Formato do relatório"><option value="consolidado">Um Excel com tudo</option><option value="por_emp">Abas por empreendimento</option><option value="zip">Um Excel por empreendimento (.zip)</option></select>
+        <button type="button" class="botao principal" id="baixar-comp">Baixar relatório</button>
+      </div></div>
+      <dl class="numeros" id="num-comp"></dl>
+      <div class="msgs" id="avisos-comp"></div>
+      <div class="escolha" style="margin:1.25rem 0 0" role="radiogroup" aria-label="O que mostrar" id="vistas-comp"></div>
+      <div id="tab-comp"></div>
+    </section>
+  </div>
+
+  <div id="p-configuracoes" role="tabpanel" aria-labelledby="tab-configuracoes" hidden>
+    <section class="cartao">
+      <div id="cfg-corpo"><p class="sub">Carregando valores…</p></div>
+      <div class="acoes" id="cfg-acoes" hidden><p class="sub">Os valores passam a valer na próxima validação.</p>
+        <button type="button" class="botao" id="cfg-desfazer" disabled>Desfazer</button>
+        <button type="button" class="botao principal" id="cfg-salvar" disabled>Salvar</button></div>
+      <div class="msgs" id="msg-cfg" aria-live="polite"></div>
+      <details class="historico" id="cfg-historico" hidden><summary>Histórico de alterações</summary><div class="rolagem" id="cfg-hist-corpo"></div></details>
+    </section>
+  </div>
+</main>
+
+<noscript><p style="padding:2rem;text-align:center">Este módulo precisa de JavaScript ligado no navegador.</p></noscript>
+<script type="module" src="./remessas.js"></script>
 </body>
 </html>
