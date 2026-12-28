@@ -20,8 +20,13 @@
 <body>
 
 <header class="topo">
-  <h1>Remessas</h1>
-  <a class="voltar" href="../#/">Voltar</a>
+  <h1 id="titulo">Remessas</h1>
+  <div class="topo__acoes">
+    <a class="voltar so-icone oculto" id="abrir-cfg" href="#configuracoes" aria-label="Configurações de Remessas" title="Configurações">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.28-2.8l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.28l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </a>
+    <a class="voltar" id="voltar" href="../#/">Voltar</a>
+  </div>
 </header>
 
 <main id="sem-login" class="centro oculto">
@@ -38,7 +43,6 @@
   <div class="abas" role="tablist" aria-label="Abas de Remessas" id="abas">
     <button type="button" class="aba" role="tab" id="tab-validacao" data-aba="validacao" aria-controls="p-validacao">Validação</button>
     <button type="button" class="aba" role="tab" id="tab-comparacao" data-aba="comparacao" aria-controls="p-comparacao">Comparação</button>
-    <button type="button" class="aba" role="tab" id="tab-configuracoes" data-aba="configuracoes" aria-controls="p-configuracoes">Configurações</button>
   </div>
 
   <div id="p-validacao" role="tabpanel" aria-labelledby="tab-validacao">
@@ -106,8 +110,10 @@
       <div id="tab-comp"></div>
     </section>
   </div>
+</main>
 
-  <div id="p-configuracoes" role="tabpanel" aria-labelledby="tab-configuracoes" hidden>
+<!-- tela à parte, aberta pela engrenagem do topo (pedido do Rocha, 28/12/2026) -->
+<main id="tela-cfg" class="modulo oculto" aria-labelledby="titulo" tabindex="-1">
     <section class="cartao">
       <div id="cfg-corpo"><p class="sub">Carregando valores…</p></div>
       <div class="acoes" id="cfg-acoes" hidden><p class="sub">Os valores passam a valer na próxima validação.</p>
@@ -116,7 +122,6 @@
       <div class="msgs" id="msg-cfg" aria-live="polite"></div>
       <details class="historico" id="cfg-historico" hidden><summary>Histórico de alterações</summary><div class="rolagem" id="cfg-hist-corpo"></div></details>
     </section>
-  </div>
 </main>
 
 <noscript><p style="padding:2rem;text-align:center">Este módulo precisa de JavaScript ligado no navegador.</p></noscript>

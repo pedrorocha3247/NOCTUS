@@ -171,7 +171,23 @@ function ligarComparacao() {
   ligarDownload("comp", "avisos-comp", () => resultado, relatorioComparacao);
 }
 
+/* ------------------------------------------------------------ início */
+/** A engrenagem do topo abre a tela de Configurações (#configuracoes); "Voltar" retorna à aba em que a pessoa estava, com os arquivos já escolhidos. */
 abrirModulo(() => {
+  let aba = "validacao", emCfg = false;
+  const trocarTela = () => {
+    const abrir = location.hash === "#configuracoes";
+    if (abrir !== emCfg) window.scrollTo(0, 0);
+    emCfg = abrir;
+    $("modulo").classList.toggle("oculto", abrir); $("tela-cfg").classList.toggle("oculto", !abrir); $("abrir-cfg").classList.toggle("oculto", abrir);
+    $("titulo").textContent = document.title = abrir ? "Configurações de Remessas" : "Remessas";
+    $("voltar").href = abrir ? `#${aba}` : "../#/";
+    if (abrir) { $("tela-cfg").focus(); abrirConfiguracoes(); }
+  };
+  const direto = location.hash === "#configuracoes";
   ligarValidacao(); ligarComparacao();
-  ligarAbas($("abas"), (aba) => { if (aba === "configuracoes") abrirConfiguracoes(); });
+  ligarAbas($("abas"), (a) => { aba = a; });
+  if (direto) history.replaceState(null, "", "#configuracoes");
+  window.addEventListener("hashchange", trocarTela);
+  trocarTela();
 }).catch((e) => { try { window.NoctusErros?.registrar(e, "abrir Remessas"); } catch { /* segue */ } });

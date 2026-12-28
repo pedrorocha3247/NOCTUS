@@ -61,7 +61,7 @@ main.centro{flex:1;display:flex;align-items:center;justify-content:center;paddin
 .aviso p{margin:0 auto 1.6rem;max-width:340px;color:var(--color-text-secondary)}
 .aviso .voltar{min-height:44px;padding:0 1.1rem}
 
-#modulo{width:100%;max-width:1180px;margin:0 auto;padding:1.5rem 1.25rem 4rem}
+#modulo,.modulo{width:100%;max-width:1180px;margin:0 auto;padding:1.5rem 1.25rem 4rem}
 [hidden]{display:none!important}
 .cartao{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);
   padding:1.5rem;margin-bottom:1.25rem;box-shadow:var(--shadow-card)}
@@ -165,7 +165,10 @@ select,.campo{min-height:40px;padding:.45rem .75rem;border:1px solid var(--color
 .tabela .vazia{padding:1.5rem;text-align:center;color:var(--color-text-secondary)}
 .mais-linhas{margin-top:.75rem}
 
-/* configurações */
+/* configurações: engrenagem no topo e tela à parte */
+.topo__acoes{display:flex;align-items:center;gap:.6rem}
+.so-icone{justify-content:center;width:40px;min-height:38px;padding:0}
+#tela-cfg:focus{outline:0}
 .tabela .campo{width:100%;min-width:92px;max-width:150px;text-align:right;font-variant-numeric:tabular-nums}
 .tabela .campo:read-only{border-color:transparent;background:transparent}
 .tabela .campo.mudou{border-color:var(--mod-linha)}
@@ -179,7 +182,7 @@ select,.campo{min-height:40px;padding:.45rem .75rem;border:1px solid var(--color
 
 @media (max-width:720px){
   .topo{padding:.8rem 1rem}
-  #modulo{padding:1.1rem .85rem 3rem}
+  #modulo,.modulo{padding:1.1rem .85rem 3rem}
   .cartao{padding:1.1rem}
   .dois-campos{grid-template-columns:minmax(0,1fr)}
   .numeros{grid-template-columns:repeat(2,minmax(0,1fr))}

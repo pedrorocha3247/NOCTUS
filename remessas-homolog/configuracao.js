@@ -1,5 +1,5 @@
 /**
- * Remessas — valores usados na validação (aba Configurações).
+ * Remessas — valores usados na validação (tela Configurações, aberta pela engrenagem do topo).
  *
  * Ficam no servidor, na tabela config_noctus (chave "remessas_validacao"): todo usuário lê, só administrador altera (regra do
  * banco). O repositório é público, então os valores não são escritos aqui. Sem conseguir ler, o módulo NÃO valida: o sistema
@@ -105,7 +105,7 @@ export async function abrirConfiguracoes() {
     $("cfg-desfazer").addEventListener("click", desenhar);
     $("cfg-salvar").addEventListener("click", salvar);
     window.addEventListener("beforeunload", (e) => { if (!$("cfg-desfazer").disabled) e.preventDefault(); });
-  } else if (!$("cfg-desfazer").disabled) return;      // voltou para a aba com edição pela metade: mantém
+  } else if (!$("cfg-desfazer").disabled) return;      // voltou para a tela com edição pela metade: mantém
   $("msg-cfg").innerHTML = "";
   try {
     [admin] = await Promise.all([ehAdministrador(), buscarConfiguracao()]);
