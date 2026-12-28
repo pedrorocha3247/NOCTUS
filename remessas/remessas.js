@@ -52,6 +52,10 @@ const ehPdf = (i) => /\.pdf$/i.test(i.rel);
 const avisoLista = (titulo, itens) => alerta("atencao", itens.length <= 1 ? `${esc(titulo)} ${esc(itens[0] || "")}`
   : `<details><summary>${esc(titulo)}</summary><ul>${itens.slice(0, 200).map((x) => `<li>${esc(x)}</li>`).join("")}${itens.length > 200 ? `<li>e mais ${itens.length - 200}</li>` : ""}</ul></details>`);
 
+/** O original conta só o primeiro valor quando a mesma parcela aparece duas vezes no lote; aqui a pessoa fica sabendo. */
+const avisoRepetidas = (l, onde = "") => avisoLista(l.length > 1 ? `${l.length} cobranças repetidas no mesmo lote${onde} (só a primeira foi conferida)` : `Cobrança repetida no mesmo lote${onde}, só a primeira foi conferida:`,
+  l.map((x) => `${x.Lote}, ${x.Cliente}: ${x.Parcela} de ${moeda(x.ignorado)} (conferida: ${moeda(x.usado)})`));
+
 function ligarArquivos(id, msg, aoMudar) {
   const lista = listaArquivos(id, aoMudar);
   ligarSolta($(`solta-${id}`), $(`arq-${id}`), (novos) => {
@@ -103,8 +107,7 @@ function ligarValidacao() {
     if (falhas.length) avisos.push(avisoLista(falhas.length > 1 ? `${falhas.length} arquivos não puderam ser lidos e ficaram de fora` : "Não foi possível ler, ficou de fora:", falhas));
     if (r.semLotes.length) avisos.push(avisoLista(r.semLotes.length > 1 ? `${r.semLotes.length} arquivos sem nenhum lote (podem ser imagem digitalizada)` : "Nenhum lote encontrado (pode ser imagem digitalizada):", r.semLotes));
     if (r.naoClassificados && m === "boleto") avisos.push(alerta("atencao", "Lotes não classificados têm um código de empreendimento desconhecido. Neles, Melhoramentos e Fundo de Transporte não são conferidos."));
-    if (r.repetidas.length) avisos.push(avisoLista(r.repetidas.length > 1 ? `${r.repetidas.length} cobranças repetidas no mesmo lote (só a primeira foi conferida)` : "Cobrança repetida no mesmo lote, só a primeira foi conferida:",
-      r.repetidas.map((x) => `${x.Lote}, ${x.Cliente}: ${x.Parcela} de ${moeda(x.ignorado)} (conferida: ${moeda(x.usado)})`)));
+    if (r.repetidas.length) avisos.push(avisoRepetidas(r.repetidas));
     $("avisos-val").innerHTML = avisos.join("");
     const cols = ["Empreendimento", "Lote", "Cliente", "Parcela", "Valor no Documento", "Valor Correto", "Diferença", ...(lidos.length > 1 ? ["Arquivo"] : [])];
     if (soPresenca || !r.totalLotes) $("tab-val").innerHTML = "";
@@ -164,6 +167,7 @@ function ligarComparacao() {
     const falhas = [...a.falhas, ...b.falhas], avisos = [];
     if (falhas.length) avisos.push(avisoLista(falhas.length > 1 ? `${falhas.length} arquivos não puderam ser lidos e ficaram de fora` : "Não foi possível ler, ficou de fora:", falhas));
     if (!mAnt.LOTES || !mAtu.LOTES) avisos.push(alerta("atencao", `Nenhum lote encontrado no ${!mAnt.LOTES ? "mês anterior" : "mês atual"}. O PDF pode ser imagem digitalizada ou de outro tipo.`));
+    if (r.repetidas.length) avisos.push(avisoRepetidas(r.repetidas, ", no mês atual"));
     $("avisos-comp").innerHTML = avisos.join("");
     $("vistas-comp").innerHTML = VISTAS.map(([k, t], i) => `<label><input type="radio" name="vista-comp" value="${k}"${i ? "" : " checked"}><span>${t} (${r[k].linhas.length})</span></label>`).join("");
     vista(); mostrar("res-comp");

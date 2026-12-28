@@ -219,10 +219,11 @@ function casar(ant, atu, campos) {
 }
 
 export function compararArquivos(anteriores, atuais, modo, cfg) {
-  const ler = (arqs) => arqs.flatMap(({ nome, texto }) => validarTexto(texto, modo, empreendimentoDoArquivo(nome, cfg), cfg).todas)
+  const lados = [anteriores, atuais].map((arqs) => arqs.map(({ nome, texto }) => validarTexto(texto, modo, empreendimentoDoArquivo(nome, cfg), cfg)));
+  const ler = (lado) => lado.flatMap((r) => r.todas)
     // o nome só serve para casar: caixa e espaços diferentes não viram "removido + adicionado"
     .map((l) => ({ ...l, chave: strip(l.Cliente).toUpperCase() }));
-  const ant = ler(anteriores), atu = ler(atuais);
+  const ant = ler(lados[0]), atu = ler(lados[1]);
   const ehTotal = (l) => strip(l.Parcela).toUpperCase() === "TOTAL A PAGAR";
   const L = ["Empreendimento", "Lote", "chave"];
   const totAnt = ant.filter(ehTotal), totAtu = atu.filter(ehTotal);
@@ -259,7 +260,7 @@ export function compararArquivos(anteriores, atuais, modo, cfg) {
   ].map(([n, q, t]) => ({ " ": n, LOTES: q, TOTAIS: t }));
 
   const B = ["Empreendimento", "Lote", "Cliente"];
-  return { modo, resumo: tabela(resumo, [" ", "LOTES", "TOTAIS"]),
+  return { modo, repetidas: lados[1].flatMap((r) => r.repetidas), resumo: tabela(resumo, [" ", "LOTES", "TOTAIS"]),
     adicionados: tabela(adicionados, [...B, "Total Atual"]), removidos: tabela(removidos, [...B, "Total Anterior"]),
     divergencias: tabela(divergencias, [...B, "Parcela", "Valor Anterior", "Valor Atual", ...(divergencias.length ? ["Diferença"] : [])]),
     parcelasNovas: tabela(novas, [...B, "Parcela", "Valor Atual"]),
