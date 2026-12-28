@@ -501,10 +501,75 @@ const feitos = () => estado.itens.filter((s) => estado.pareceres[s.sn]?.status).
  * NOCTUS. Sair do módulo inteiro no meio de uma conferência era saída demais
  * para um clique só.
  */
+/**
+ * Logo da empresa conferida, no cabeçalho (pedido do Rocha, 28/12/2026).
+ * Quem decide é o código oficial (o mesmo de contas.js), que não depende de como
+ * o SCK escreve o nome. Empresa sem arquivo de logo mostra o nome curto em texto.
+ */
+const NOME_CURTO_POR_CODIGO = {
+  "13": "PRAIA VERDE", "15": "MOMENTUM", "16": "SLIM", "26": "M3", "27": "ABRASMA",
+  "28": "REALIZA", "30": "KASIL", "40": "RVM", "70": "M5", "90": "IRM",
+  "91": "POSTO PLAZA", "95": "PICK MONEY", "96": "MMH",
+};
+
+/** Conferências antigas, salvas sem o código: reconhece por uma palavra do nome. */
+const NOME_CURTO_POR_PALAVRA = [
+  [/PRAIA VERDE/, "PRAIA VERDE"], [/MOMENTUM/, "MOMENTUM"], [/\bSLIM\b/, "SLIM"], [/\bM3\b/, "M3"],
+  [/ABRASMA|ASSOCIACAO BRAS/, "ABRASMA"], [/REALIZA/, "REALIZA"], [/KASIL/, "KASIL"], [/\bRVM\b/, "RVM"],
+  [/\bM5\b/, "M5"], [/\bIRM\b|INSTITUTO/, "IRM"], [/\bPOSTO\b/, "POSTO PLAZA"],
+  [/PICK MONEY/, "PICK MONEY"], [/\bMMH\b/, "MMH"],
+];
+
+/** Arquivo em logos/ e se precisa do esfumaçado branco atrás (texto escuro). */
+const LOGO_POR_NOME = {
+  "ABRASMA": ["abrasma"], "IRM": ["irm", true], "KASIL": ["kasil", true], "M3": ["m3_assets", true],
+  "M5": ["m5"], "MMH": ["mmh"], "MOMENTUM": ["momentum"], "PICK MONEY": ["pick_money"],
+  "POSTO PLAZA": ["posto_plaza"], "PRAIA VERDE": ["praia_verde", true], "REALIZA": ["realiza"],
+  "RVM": ["rvm", true], "SLIM": ["slim"],
+};
+
+function empresaCurta(meta, item) {
+  const texto = String(item?.empresa || meta?.empresa || meta?.empresaNome || "").trim();
+  const codigo = item?.empresaCodigo || (item?.empresa ? null : meta?.empresaCodigo) ||
+                 (texto.match(/^(\d+)\s*-/) || [])[1];
+  if (NOME_CURTO_POR_CODIGO[codigo]) return NOME_CURTO_POR_CODIGO[codigo];
+  const limpo = texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+  const achado = NOME_CURTO_POR_PALAVRA.find(([re]) => re.test(limpo));
+  // empresa fora da lista (ou não identificada): mostra o nome como veio, sem o código
+  return achado ? achado[1] : texto.replace(/^\d+\s*-\s*/, "").toUpperCase();
+}
+
+/** Só aparece com uma empresa aberta (conferência ou resumo); some no envio e nas Configurações. */
+function atualizarLogoTopo() {
+  const el = $("topo-logo");
+  if (!el) return;
+  const aberta = (telaAtual === "revisao" || telaAtual === "resumo") && estado.dados;
+  // conferência antiga com várias empresas juntas: vale a da solicitação na tela
+  const item = telaAtual === "revisao" ? estado.itens?.[estado.i] : null;
+  const nome = aberta ? empresaCurta(estado.dados.meta, item) : "";
+  el.hidden = !nome;
+  if (el.dataset.empresa === nome) return;   // mesma empresa: não recarrega a imagem
+  el.dataset.empresa = nome;
+  el.textContent = "";
+  el.className = "topo-logo";
+  if (!nome) return;
+  // textContent e alt: o nome vem do arquivo do usuário, nunca vira HTML
+  const emTexto = () => { el.className = "topo-logo sem-logo"; el.textContent = nome; };
+  if (!Object.hasOwn(LOGO_POR_NOME, nome)) return emTexto();
+  const [arquivo, halo] = LOGO_POR_NOME[nome];
+  const img = new Image();
+  img.alt = nome;
+  img.onerror = () => { if (el.dataset.empresa === nome) emTexto(); };
+  img.src = `../conferencia/logos/${arquivo}.png`;   // a homologação usa os mesmos arquivos
+  if (halo) el.classList.add("halo");
+  el.append(img);
+}
+
 function irPara(tela) {
   for (const t of ["upload", "revisao", "resumo", "config"])
     $("tela-" + t).classList.toggle("oculto", t !== tela);
   telaAtual = tela;
+  atualizarLogoTopo();
   // Configurações valem para o NOCTUS inteiro: o cabeçalho diz "Configurações"
   // e o anúncio (exclusivo da Conferência) some. Pedido do Rocha, 21/10/2026.
   const emConfig = tela === "config";
@@ -519,7 +584,7 @@ function irPara(tela) {
     if (mv) mv.hidden = true;
   }
   const h1 = document.querySelector(".topo h1");
-  if (h1) h1.innerHTML = `${emConfig ? "Configurações" : "Conferência de Pagamentos"} <span>· NOCTUS</span>`;
+  if (h1) h1.textContent = emConfig ? "Configurações" : "Conferência de Pagamentos";
   document.title = `${emConfig ? "Configurações" : "Conferência de Pagamentos"} — NOCTUS`;
   if (tela === "upload") renderAvisoOtn();
   const a = $("voltar-topo");
@@ -1632,6 +1697,7 @@ function render() {
   const total = estado.itens.length;
   $("rev-tipo").textContent = s.tipo;
   $("rev-contador").textContent = `solicitação ${estado.i + 1} de ${total} · ${feitos()} conferidas`;
+  atualizarLogoTopo();
   $("rev-barra").style.width = (feitos() / total * 100).toFixed(1) + "%";
 
   const listaApont = apontamentosLista(s);

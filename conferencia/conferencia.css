@@ -49,9 +49,17 @@ a:hover{color:var(--color-blue-hover)}
 
 /* título + "Assistir ao anúncio" logo abaixo dele */
 .topo-titulo{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;min-width:0}
-/* empresa que está sendo conferida, logo abaixo do título (28/12/2026) */
-.topo-empresa{margin:0;font-size:.9rem;font-weight:700;letter-spacing:.04em;color:var(--color-green)}
-.topo-empresa[hidden]{display:none}
+/* logo da empresa conferida, à esquerda do título (28/12/2026) */
+.topo-marca{display:flex;align-items:center;gap:.9rem;min-width:0}
+.topo-logo{display:flex;align-items:center;flex:none;min-height:44px;padding-right:.9rem;border-right:1px solid var(--color-border)}
+.topo-logo[hidden]{display:none}
+.topo-logo img{display:block;max-width:140px;max-height:36px}
+/* marcas de texto escuro somem no tema escuro: esfumaçado branco atrás, sem mexer no desenho */
+.topo-logo.halo img{box-sizing:content-box;max-height:30px;padding:1px 3px;margin:5px 8px;border-radius:7px;
+  background:rgba(255,255,255,.66);box-shadow:0 0 9px 6px rgba(255,255,255,.66)}
+.topo-logo img[alt="SLIM"]{max-height:42px}   /* três linhas de texto: precisa de um pouco mais de altura */
+.topo-logo.sem-logo{font-size:.95rem;font-weight:800;letter-spacing:.06em;color:var(--color-text)}
+@media (max-width:480px){.topo-marca{flex-direction:column;align-items:flex-start;gap:.35rem}.topo-logo{min-height:36px;padding-right:0;border-right:0}.topo-logo img{max-width:120px;max-height:26px}.topo-logo.halo img{max-width:104px;max-height:22px;margin:5px 7px}.topo-logo img[alt="SLIM"]{max-height:36px}}
 .anuncio-link{display:inline-flex;align-items:center;gap:.4rem;padding:0;border:none;background:none;
   font:inherit;font-size:.8rem;font-weight:600;color:var(--color-green);cursor:pointer;
   transition:color var(--transition-fast)}
@@ -493,7 +501,7 @@ kbd{background:var(--color-surface-raised);border:1px solid var(--color-border);
   .topo{background:#fff;border-bottom:1px solid #999;padding:0 0 3mm;margin-bottom:5mm}
   .topo h1{color:#000;font-size:12pt}
   .topo h1 span{color:#555}
-  .topo-empresa{color:#000}
+  .topo-logo.sem-logo{color:#000}
   .topo nav{display:none}
   .anuncio-link,.anuncio-modal{display:none!important}
 

@@ -34,8 +34,11 @@
 
 <header class="topo">
   <div class="topo-titulo">
-    <h1>Conferência de Pagamentos <span>· NOCTUS</span></h1>
-    <script>if (window.__abrindoConfig) document.querySelector(".topo h1").innerHTML = "Configurações <span>· NOCTUS</span>";</script>
+    <div class="topo-marca">
+      <span class="topo-logo" id="topo-logo" hidden></span>
+      <h1>Conferência de Pagamentos</h1>
+    </div>
+    <script>if (window.__abrindoConfig) document.querySelector(".topo h1").innerHTML = "Configurações";</script>
     <button type="button" class="anuncio-link" id="btn-anuncio" aria-haspopup="dialog" hidden>
       <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="15" height="14" rx="3"/><path d="M17 10l5-3v10l-5-3z"/></svg>
       Assistir ao anúncio
