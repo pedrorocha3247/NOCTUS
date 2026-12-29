@@ -2,6 +2,8 @@
  * Remessas e Conversão de Arquivos — peças de tela usadas pelos dois módulos: mensagens, sessão (a mesma do painel),
  * servidor, área de soltar arquivos e download.
  */
+import { situacaoModulo, telaSemModulo } from "../modulos.js";
+
 const SB_URL = "https://wyyqjlwzphlhnplmirlg.supabase.co";
 const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind5eXFqbHd6cGhsaG5wbG1pcmxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMTU0MDcsImV4cCI6MjA5OTc5MTQwN30.8TEY_BZAm7P9vwuU0Eh5jzw6rgzcPOpTXk_gBU5FQJc";
 const CHAVE_SESSAO = "sipep.session";
@@ -63,7 +65,6 @@ export function idDoLogin() {
     return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sub) ? sub : null;
   } catch { return null; }
 }
-export async function temLogin() { return !!(sessaoAtual() || (await renovarSessao())); }
 export async function servidor(caminho, opcoes = {}, tentouRenovar = false) {
   const token = (sessaoAtual() || (await renovarSessao()))?.accessToken;
   if (!token) throw new Error("sem-login");
@@ -172,9 +173,10 @@ export function ligarAbas(lista, aoAbrir = () => {}) {
   abrir(abas.find((b) => `#${b.dataset.aba}` === location.hash) || abas[0]);
 }
 
-/** Só entra quem está logado no NOCTUS. */
-export async function abrirModulo(ligar) {
-  if (!(await temLogin())) { $("sem-login").classList.remove("oculto"); return; }
+/** Só abre para quem tem o módulo liberado (29/12/2026). id: código do módulo em modulos.js. */
+export async function abrirModulo(id, ligar) {
+  const situacao = await situacaoModulo(id, async () => (sessaoAtual() || (await renovarSessao()))?.accessToken || null);
+  if (situacao !== "sim") { telaSemModulo(situacao); return; }
   $("modulo").classList.remove("oculto");
   await ligar();
 }

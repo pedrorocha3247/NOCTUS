@@ -2,8 +2,8 @@
  * NOCTUS — cadastros da empresa (28/12/2026): contas bancárias, poderes dos competentes e CNPJs do grupo.
  *
  * Até 28/12/2026 esses dados ficavam escritos nos arquivos do site, que é público: qualquer pessoa conseguia baixá-los sem
- * login. Agora ficam no banco (tabela config_noctus, chaves "cadastro_*"), e só quem o Rocha liberou consegue ler
- * (noctus_acesso_liberado, no servidor). NUNCA volte a escrever conta, CNPJ, nome de competente ou limite no código.
+ * login. Agora ficam no banco (tabela config_noctus, chaves "cadastro_*"), e só lê quem tem Conferência, Controle Bancário
+ * ou Conciliações liberado em Configurações > Usuários (noctus_tem_modulo, no servidor). NUNCA volte a escrever conta, CNPJ, nome de competente ou limite no código.
  *
  * REGRA DE SEGURANÇA: sem os cadastros, nada é conferido. As funções que dependem deles param com erro em vez de responder
  * "nada a apontar", porque o silêncio pareceria aprovação (ex.: pagamento acima do limite do competente).
@@ -15,7 +15,7 @@ import { definirPoderes } from "./poderes.js";
 import { definirGrupo } from "./grupoEconomico.js";
 
 const CHAVES = ["cadastro_contas", "cadastro_poderes", "cadastro_grupo"];
-export const MSG_NAO_LIBERADO = "Seu usuário ainda não foi liberado para ver os cadastros da empresa. Peça a liberação ao Rocha.";
+export const MSG_NAO_LIBERADO = "Este módulo não está liberado para o seu usuário. Peça a liberação ao administrador.";
 
 let carregado = false, andamento = null, extras = {};
 export const cadastrosProntos = () => carregado;

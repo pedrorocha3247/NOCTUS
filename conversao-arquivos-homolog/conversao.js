@@ -84,5 +84,5 @@ function ligarConciliacao() {
   $("baixar-con").addEventListener("click", () => baixar(feito));
 }
 
-abrirModulo(() => { ligarTelegramas(); ligarConciliacao(); ligarAbas($("abas")); })
+abrirModulo("conversao-arquivos", () => { ligarTelegramas(); ligarConciliacao(); ligarAbas($("abas")); })
   .catch((e) => { try { window.NoctusErros?.registrar(e, "abrir Conversão de Arquivos"); } catch { /* segue */ } });

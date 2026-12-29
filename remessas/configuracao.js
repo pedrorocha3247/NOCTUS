@@ -18,7 +18,7 @@ class Aviso extends Error { constructor(m) { super(m); this.aviso = true; } }
 export async function buscarConfiguracao() {
   const [l] = await (await servidor(`config_noctus?select=valor,atualizado_em&chave=eq.${CHAVE}`)).json();
   // o banco devolve vazio para quem ainda não foi liberado (28/12/2026)
-  if (!l) throw new Aviso("Seu usuário ainda não foi liberado para ver os cadastros da empresa. Peça a liberação ao Rocha.");
+  if (!l) throw new Aviso("Este módulo não está liberado para o seu usuário. Peça a liberação ao administrador.");
   const cfg = lerConfiguracao(l?.valor);
   if (!cfg) throw new Aviso("Os valores de Configurações não estão completos no servidor. Nada foi processado. Avise o Rocha.");
   atual = { cfg, historico: Array.isArray(l.valor.historico) ? l.valor.historico : [], versao: l.atualizado_em };

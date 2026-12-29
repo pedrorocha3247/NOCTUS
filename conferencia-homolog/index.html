@@ -30,14 +30,16 @@
 </script>
 <!-- versão dos arquivos: trocar TODOS os ?v= a cada publicação, senão o navegador mistura versão nova com antiga -->
 <script type="importmap">{"imports":{
-  "./cadastros.js": "./cadastros.js?v=20261228-967c53",
-  "./contas.js": "./contas.js?v=20261228-967c53",
-  "./duplicidade.js": "./duplicidade.js?v=20261228-967c53",
-  "./grupoEconomico.js": "./grupoEconomico.js?v=20261228-967c53",
-  "./parser.js": "./parser.js?v=20261228-967c53",
-  "./poderes.js": "./poderes.js?v=20261228-967c53"
+  "./cadastros.js": "./cadastros.js?v=20261229-d09058",
+  "./contas.js": "./contas.js?v=20261229-d09058",
+  "./duplicidade.js": "./duplicidade.js?v=20261229-d09058",
+  "./grupoEconomico.js": "./grupoEconomico.js?v=20261229-d09058",
+  "./parser.js": "./parser.js?v=20261229-d09058",
+  "./poderes.js": "./poderes.js?v=20261229-d09058",
+  "./usuarios.js": "./usuarios.js?v=20261229-d09058",
+  "../modulos.js": "../modulos.js?v=20261229-d09058"
 }}</script>
-<link rel="stylesheet" href="./conferencia.css?v=20261228-967c53">
+<link rel="stylesheet" href="./conferencia.css?v=20261229-d09058">
 </head>
 <body>
 
@@ -300,14 +302,13 @@
         </div>
       </div>
 
-      <div class="config-item config-item--coluna so-principal" data-secao="usuarios">
-        <div class="config-item__texto">
-          <strong>Usuários cadastrados</strong>
-        </div>
-        <div id="cfg-usuarios-lista" class="usuarios-lista"></div>
-        <div class="otn-form">
-          <button type="button" class="botao fantasma otn-salvar" id="cfg-usuarios-atualizar">Atualizar lista</button>
-        </div>
+      <div class="config-item config-item--coluna so-principal">
+        <button type="button" class="cfg-linha cfg-abrir" id="cfg-abrir-usuarios">
+          <span class="cfg-linha__texto"><strong>Usuários</strong>
+            <span class="sub">Quem está cadastrado e quais módulos cada um vê.</span></span>
+          <span class="usr__tag oculto" id="cfg-usuarios-qtd"></span>
+          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
       </div>
 
       <div class="config-item config-item--coluna so-principal" data-secao="copia">
@@ -337,9 +338,20 @@
     </div>
   </section>
 
+  <!-- 5. usuários (29/12/2026): só o administrador principal, aberta em Configurações > Usuários -->
+  <section id="tela-usuarios" class="oculto">
+    <div class="cartao">
+      <h2>Usuários</h2>
+      <p class="sub" style="margin-top:-.6rem;margin-bottom:1.2rem">
+        Clique em um usuário para escolher os módulos que ele vê. Cadastro novo entra sem nenhum módulo.
+      </p>
+      <div id="usuarios-lista"></div>
+    </div>
+  </section>
+
 </main>
 
-<script type="module" src="./conferencia.js?v=20261228-967c53"></script>
+<script type="module" src="./conferencia.js?v=20261229-d09058"></script>
 <!-- Anúncio do NOCTUS (pedido do Rocha em 21/10/2026): abre ao clicar em
      "Assistir ao anúncio", abaixo do título. O vídeo só é baixado ao abrir. -->
 <div class="anuncio-modal" id="anuncio-modal" role="dialog" aria-modal="true" aria-label="Anúncio do NOCTUS" hidden>

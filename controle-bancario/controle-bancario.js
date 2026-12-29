@@ -41,6 +41,7 @@ import { CATEGORIAS, NOME_CATEGORIA, contasDaEmpresa, validarLancamento, somarPo
          porEmpresa, situacaoDaEmpresa } from "./lancamentos.js";
 import { LINHAS_SALDO, IDS_SALDO, preencherContasSaldo, lerSaldo, formatarSaldo, somarSaldos, linhaCasaComBusca } from "./saldo.js";
 import { carregarCadastros, contasDoSaldo } from "../conferencia/cadastros.js";
+import { situacaoModulo, telaSemModulo } from "../modulos.js";
 import { planejar, montarPosicoes, CONVERSA, NOMES, ORDEM } from "./transferencias.js";
 
 const SB_URL = "https://wyyqjlwzphlhnplmirlg.supabase.co";
@@ -1451,19 +1452,13 @@ function ligarTela() {
 async function iniciar() {
   // mesmo comportamento da Conferência: quem ainda não cadastrou o e-mail de recuperação vai cadastrar
   if (sessaoGravada()?.precisaEmail) { location.replace("../conta/#email"); return; }
-  if (!ehAdminNoNavegador()) return;              // perfil "user": continua vendo "Módulo em desenvolvimento"
-  const confirmado = await adminConfirmado();
-  if (confirmado === "nao") { liberarAviso(); return; }
-  $("em-desenvolvimento").classList.add("oculto");
+  // 29/12/2026: abre para quem tem o módulo liberado em Configurações > Usuários (antes, só administradores)
+  const situacao = await situacaoModulo("controle-bancario", tokenServidor);
+  if (situacao !== "sim") { telaSemModulo(situacao); return; }
   $("modulo").classList.remove("oculto");
-  $("btn-guia")?.classList.remove("oculto");   // 01/12/2026: guia do Controlador Bancário, só depois do administrador confirmado
-  liberarAviso();
+  // 01/12/2026: o guia do Controlador Bancário continua só para administrador confirmado no servidor
+  if (ehAdminNoNavegador()) adminConfirmado().then((r) => { if (r === "sim") $("btn-guia")?.classList.remove("oculto"); });
   ligarTela();
-  if (confirmado === "falha") {
-    $("upload-msg").innerHTML = alerta("erro", esc(msgErro(new Error("confirmação do usuário sem resposta"),
-      "Não consegui carregar os relatórios já importados")));
-    return;
-  }
   // 28/12/2026: contas da empresa vêm do banco; sem elas não dá para saber de quem é cada débito, então nada abre
   try {
     await carregarCadastros(servidor);
@@ -1510,7 +1505,4 @@ async function iniciar() {
   desenhar();
 }
 
-/** Tira a marca "decidindo" do HTML: até aqui o quadro "em desenvolvimento" ficava escondido para o administrador (03/11/2026). */
-function liberarAviso() { document.documentElement.classList.remove("decidindo"); }
-
-iniciar().catch((e) => { liberarAviso(); registrarErro(e, "abertura do Controle Bancário"); });
+iniciar().catch((e) => { registrarErro(e, "abertura do Controle Bancário"); });

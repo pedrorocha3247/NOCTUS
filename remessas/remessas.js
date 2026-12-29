@@ -179,7 +179,7 @@ function ligarComparacao() {
 
 /* ------------------------------------------------------------ início */
 /** A engrenagem do topo abre a tela de Configurações (#configuracoes); "Voltar" retorna à aba em que a pessoa estava, com os arquivos já escolhidos. */
-abrirModulo(() => {
+abrirModulo("remessas", () => {
   let aba = "validacao", emCfg = false;
   const trocarTela = () => {
     const abrir = location.hash === "#configuracoes";

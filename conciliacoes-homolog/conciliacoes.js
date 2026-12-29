@@ -24,6 +24,7 @@ import { comporDiferenca, composicaoParaGravar } from "./composicao.js";
 import { linhasImportacao, planilhaImportacao, nomeArquivoImportacao } from "./importacao.js";
 import { empresasHabilitadas, contaPorId } from "./contas-sck.js";
 import { carregarCadastros } from "../conferencia/cadastros.js";
+import { situacaoModulo, telaSemModulo } from "../modulos.js";
 
 const SB_URL = "https://wyyqjlwzphlhnplmirlg.supabase.co";
 const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind5eXFqbHd6cGhsaG5wbG1pcmxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMTU0MDcsImV4cCI6MjA5OTc5MTQwN30.8TEY_BZAm7P9vwuU0Eh5jzw6rgzcPOpTXk_gBU5FQJc";
@@ -90,26 +91,6 @@ async function renovarSessao() {
 async function tokenServidor() {
   const s = sessaoAtual() || (await renovarSessao());
   return s?.accessToken || null;
-}
-/** O papel guardado no navegador é de administrador? (só decide o que tentar; quem decide é o servidor) */
-function ehAdminNoNavegador() {
-  const u = sessaoGravada()?.user;
-  return !!u && Array.isArray(u.roles) && u.roles.includes("admin");
-}
-/** Pergunta ao servidor se o dono do token é administrador (mesma regra do resto do NOCTUS: noctus_eh_admin()). "sim", "nao" ou "falha" (sem comunicação). */
-async function adminConfirmado() {
-  const token = await tokenServidor();
-  if (!token) return "nao";
-  try {
-    const r = await fetch(`${SB_URL}/rest/v1/rpc/noctus_eh_admin`, {
-      method: "POST",
-      headers: { apikey: SB_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: "{}",
-    });
-    if (r.status === 401 || r.status === 403) return "nao";
-    if (!r.ok) return "falha";
-    return (await r.json()) === true ? "sim" : "nao";
-  } catch { return "falha"; }
 }
 async function servidor(caminho, opcoes = {}, tentouRenovar = false) {
   const token = await tokenServidor();
@@ -692,12 +673,10 @@ function ligarTela() {
 
 /* ------------------------------------------------------------ início */
 (async function iniciar() {
-  if (!ehAdminNoNavegador()) return;                // perfil "user": continua vendo "em desenvolvimento"
-  const confirmado = await adminConfirmado();
-  if (confirmado !== "sim") { liberarAviso(); return; }   // "falha" também não abre: o servidor é quem decide
-  $("em-desenvolvimento").classList.add("oculto");
+  // 29/12/2026: abre para quem tem o módulo liberado em Configurações > Usuários (antes, só administradores)
+  const situacao = await situacaoModulo("conciliacoes", tokenServidor);
+  if (situacao !== "sim") { telaSemModulo(situacao); return; }
   $("modulo").classList.remove("oculto");
-  liberarAviso();
   // 28/12/2026: as contas da empresa vêm do banco; sem elas não há o que escolher
   try { await carregarCadastros(servidor); } catch (e) {
     $("modulo").innerHTML = alerta("erro", esc(msgErro(e, "Não consegui carregar os cadastros da empresa. Recarregue a página")));
@@ -705,7 +684,4 @@ function ligarTela() {
     return;
   }
   ligarTela();
-})().catch(() => liberarAviso());
-
-/** Tira a marca "decidindo" do HTML: até aqui o quadro "em desenvolvimento" ficava escondido para o administrador (03/11/2026). */
-function liberarAviso() { document.documentElement.classList.remove("decidindo"); }
+})().catch((e) => { try { window.NoctusErros?.registrar(e, "abertura das Conciliações Bancárias"); } catch { /* segue */ } });

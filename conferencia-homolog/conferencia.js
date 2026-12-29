@@ -13,6 +13,8 @@ import { verificarPoder } from "./poderes.js";
 import { rotuloEmpresa } from "./contas.js";
 import { carregarCadastros, cadastrosProntos } from "./cadastros.js";
 import { aplicarDuplicidades } from "./duplicidade.js";
+import { telaDeUsuarios } from "./usuarios.js";
+import { situacaoModulo, telaSemModulo, modulosGuardados } from "../modulos.js";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
   new URL("../conferencia/vendor/pdf.worker.min.mjs", import.meta.url).href;
@@ -567,13 +569,14 @@ function atualizarLogoTopo() {
 }
 
 function irPara(tela) {
-  for (const t of ["upload", "revisao", "resumo", "config"])
+  for (const t of ["upload", "revisao", "resumo", "config", "usuarios"])
     $("tela-" + t).classList.toggle("oculto", t !== tela);
   telaAtual = tela;
   atualizarLogoTopo();
   // Configurações valem para o NOCTUS inteiro: o cabeçalho diz "Configurações"
   // e o anúncio (exclusivo da Conferência) some. Pedido do Rocha, 21/10/2026.
-  const emConfig = tela === "config";
+  const emConfig = tela === "config" || tela === "usuarios";
+  const nomeTela = tela === "usuarios" ? "Usuários" : emConfig ? "Configurações" : "Conferência de Pagamentos";
   document.body.classList.toggle("em-config", emConfig);
   // O anúncio só aparece na tela de envio do relatório: ao abrir uma empresa
   // (revisão/resumo) ou as Configurações, o link some e, se o vídeo estiver
@@ -585,14 +588,15 @@ function irPara(tela) {
     if (mv) mv.hidden = true;
   }
   const h1 = document.querySelector(".topo h1");
-  if (h1) h1.textContent = emConfig ? "Configurações" : "Conferência de Pagamentos";
-  document.title = `${emConfig ? "Configurações" : "Conferência de Pagamentos"} — NOCTUS`;
+  if (h1) h1.textContent = nomeTela;
+  document.title = `${nomeTela} — NOCTUS`;
   if (tela === "upload") renderAvisoOtn();
   const a = $("voltar-topo");
   if (a) {
     a.textContent = tela === "upload" ? "Voltar" : "Voltar ao relatório";
     a.href = tela === "upload" ? "../#/" : "#";
     a.title = tela === "upload" ? "" : "Voltar para a tela do relatório";
+    if (tela === "usuarios") { a.textContent = "Voltar"; a.title = "Voltar para as Configurações"; }
   }
   window.scrollTo(0, 0);
 }
@@ -734,6 +738,7 @@ function ligarVoltar() {
   a.onclick = (e) => {
     if (telaAtual === "upload") return;   // deixa o link levar ao NOCTUS
     e.preventDefault();
+    if (telaAtual === "usuarios") { abrirConfig(); return; }
     if (telaAtual === "config") { fecharConfig(); return; }
     irPara("upload");
     renderRetomar();                      // os contadores mudaram desde que saiu daqui
@@ -751,7 +756,7 @@ let telaAntesConfig = "upload";
 let configAbertaViaHome = false;
 
 function abrirConfig() {
-  if (telaAtual !== "config") telaAntesConfig = telaAtual;
+  if (telaAtual !== "config" && telaAtual !== "usuarios") telaAntesConfig = telaAtual;
   // Desde 16/10/2026 todo usuário abre Configurações (para escolher o tema),
   // mas OTN e lista de usuários continuam só do administrador.
   const admin = ehAdmin(), principal = ehAdminPrincipal();
@@ -766,7 +771,7 @@ function abrirConfig() {
     carregarMesNaConfig(mesAtual());
     fecharPopsOtn();
   }
-  if (principal && !secaoOculta("usuarios")) carregarUsuarios();
+  if (principal) mostrarQtdUsuarios();
   if (principal && $("cfg-copia-msg")) { renderCopiaInfo(); $("cfg-copia-msg").innerHTML = ""; }
   irPara("config");
   if (configAbertaViaHome) {
@@ -836,164 +841,20 @@ function recalcularPoderes() {
   calcularPoderes(estado.dados.meta, estado.dados.solicitacoes);
 }
 
-/**
- * Lista de usuários cadastrados (só o administrador vê). Duas travas: a tela já
- * só abre para ehAdmin(), e aqui o servidor confirma o dono do token antes de
- * buscar os dados (adminConfirmadoNoServidor). O e-mail não é mostrado: nos
- * cadastros pelo site ele é gerado pelo sistema (usuario@noctus.app) e não
- * serve pra nada na conferência.
- */
-async function carregarUsuarios(aviso) {
-  const caixa = $("cfg-usuarios-lista");
-  if (!caixa) return;
-  caixa.innerHTML = `<p class="sub">Carregando usuários...</p>`;
-  if (!(await adminConfirmadoNoServidor())) {
-    caixa.innerHTML = `<div class="alerta erro">Não foi possível confirmar o administrador no servidor.
-      Saia e entre de novo no NOCTUS para ver os usuários.</div>`;
-    return;
-  }
-  try {
-    const r = await fetch(
-      `${SB_URL}/rest/v1/usuarios_noctus?select=username,display_name,roles,created_at,aprovado&order=created_at.asc`,
-      { headers: { apikey: SB_KEY, Authorization: `Bearer ${sessaoAtual().accessToken}` } });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const lista = await r.json();
-    if (!Array.isArray(lista)) throw new Error("resposta inesperada");
-    renderUsuarios(lista, aviso);
-  } catch (e) {
-    caixa.innerHTML = `<div class="alerta erro">${escAnexo(msgErro(e, "Não consegui carregar os usuários"))}</div>`;
-  }
+/** Tela Usuários (usuarios.js), criada no primeiro uso. Só o administrador principal chega aqui; o servidor confere de novo. */
+let telaUsuarios = null;
+function usuarios() {
+  telaUsuarios ??= telaDeUsuarios($("usuarios-lista"), { url: SB_URL, apikey: SB_KEY, pegarToken: tokenServidor,
+    ehPrincipalNoServidor: adminConfirmadoNoServidor, esc: escAnexo, msgErro, usuarioPrincipal: ADMIN_USUARIO });
+  return telaUsuarios;
 }
-
-/**
- * Desenha a tabela. Excluir é em duas etapas, na própria linha ("Excluir" ->
- * "Confirmar / Cancelar"), sem janela do navegador: apagar a conta também apaga
- * os anexos da pessoa e não tem volta.
- *
- * Pedido do Rocha em 16/10/2026: clicar no perfil (Administrador/Usuário) de
- * alguém troca o perfil, também com confirmação na própria linha. Administrador
- * pode mexer no OTN; gerenciar usuários continua só com o principal (o Rocha).
- * A conta do principal não tem botão: não muda de perfil nem é excluída. Um
- * administrador também não é excluído direto — volta a Usuário antes.
- * `confirmando` é o usuário pedindo confirmação de exclusão, ou "perfil:<usuário>"
- * quando é troca de perfil.
- */
-function renderUsuarios(lista, aviso, confirmando, ocupado) {
-  const caixa = $("cfg-usuarios-lista");
-  const linhas = lista.map((u) => {
-    const adm = Array.isArray(u.roles) && u.roles.includes("admin");
-    const principal = String(u.username || "").trim().toLowerCase() === ADMIN_USUARIO;
-    const nome = escAnexo(u.display_name || u.username);
-    const usr = escAnexo(u.username);
-    const data = u.created_at ? new Date(u.created_at).toLocaleDateString("pt-BR") : "";
-    const rotulo = adm ? "Administrador" : "Usuário";
-    const novo = adm ? "Usuário" : "Administrador";
-    let acao = "";
-    const liberado = adm || u.aprovado === true;
-    if (confirmando === "acesso:" + u.username) {
-      acao = ocupado
-        ? `<span class="sub">Alterando...</span>`
-        : `<span class="usuarios__confirma">${liberado ? "Bloquear" : "Liberar"} os dados da empresa para ${nome}?
-            <button type="button" class="botao primario pequeno" data-usr-acao="confirmar-acesso" data-usr="${usr}" data-liberar="${liberado ? "nao" : "sim"}">Confirmar</button>
-            <button type="button" class="botao fantasma pequeno" data-usr-acao="cancelar">Cancelar</button></span>`;
-    } else if (confirmando === "perfil:" + u.username) {
-      acao = ocupado
-        ? `<span class="sub">Alterando...</span>`
-        : `<span class="usuarios__confirma">Tornar ${nome} ${novo}?
-            <button type="button" class="botao primario pequeno" data-usr-acao="confirmar-perfil" data-usr="${usr}" data-perfil="${adm ? "user" : "admin"}">Confirmar</button>
-            <button type="button" class="botao fantasma pequeno" data-usr-acao="cancelar">Cancelar</button></span>`;
-    } else if (!adm) {
-      if (confirmando === u.username) {
-        acao = ocupado
-          ? `<span class="sub">Excluindo...</span>`
-          : `<span class="usuarios__confirma">Excluir ${nome}?
-              <button type="button" class="botao perigo pequeno" data-usr-acao="confirmar" data-usr="${usr}">Confirmar</button>
-              <button type="button" class="botao fantasma pequeno" data-usr-acao="cancelar">Cancelar</button></span>`;
-      } else {
-        acao = `<button type="button" class="botao fantasma pequeno usuarios__excluir" data-usr-acao="excluir"
-                  data-usr="${usr}" aria-label="Excluir usuário ${nome}">Excluir</button>`;
-      }
-    }
-    const perfil = principal
-      ? `<span class="usuarios__perfil usuarios__perfil--adm" title="Administrador principal: não pode ser alterado">Administrador</span>`
-      : `<button type="button" class="usuarios__perfil usuarios__perfil--botao${adm ? " usuarios__perfil--adm" : ""}"
-           data-usr-acao="perfil" data-usr="${usr}" title="Clique para tornar ${novo}"
-           aria-label="Perfil de ${nome}: ${rotulo}. Clique para tornar ${novo}">${rotulo}<span aria-hidden="true" class="usuarios__perfil-seta">⇄</span></button>`;
-    // 28/12/2026: quem se cadastra só lê contas, poderes, CNPJs e valores de remessa depois de liberado aqui
-    const acesso = adm
-      ? `<span class="usuarios__perfil usuarios__perfil--adm" title="Administrador sempre tem acesso">Liberado</span>`
-      : `<button type="button" class="usuarios__perfil usuarios__perfil--botao${liberado ? " usuarios__perfil--adm" : ""}"
-           data-usr-acao="acesso" data-usr="${usr}" title="Clique para ${liberado ? "bloquear" : "liberar"}"
-           aria-label="Acesso de ${nome} aos dados da empresa: ${liberado ? "liberado" : "pendente"}. Clique para ${liberado ? "bloquear" : "liberar"}">${liberado ? "Liberado" : "Pendente"}<span aria-hidden="true" class="usuarios__perfil-seta">⇄</span></button>`;
-    return `<tr><td>${nome}</td>
-      <td class="usuarios__user">${usr}</td>
-      <td>${perfil}</td>
-      <td>${acesso}</td>
-      <td>${escAnexo(data)}</td>
-      <td class="usuarios__acao">${acao}</td></tr>`;
-  }).join("");
-  caixa.innerHTML = `${aviso ? `<div class="alerta usuarios__aviso ${aviso.erro ? "erro" : "ok"}" role="status">${escAnexo(aviso.texto)}
-      <button type="button" class="alerta__x" data-usr-aviso-x title="Dispensar" aria-label="Dispensar mensagem">✕</button></div>` : ""}
-    <table class="usuarios-tabela">
-      <thead><tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Acesso aos dados</th><th>Cadastro</th><th></th></tr></thead>
-      <tbody>${linhas}</tbody></table>
-    <p class="sub">${lista.length} ${lista.length === 1 ? "usuário cadastrado" : "usuários cadastrados"}.
-      Clique no perfil ou no acesso de alguém para alterá-lo. Cadastro novo nasce com acesso pendente.</p>`;
-  caixa.onclick = async (ev) => {
-    if (ev.target.closest("[data-usr-aviso-x]")) { caixa.querySelector(".usuarios__aviso")?.remove(); return; }
-    const b = ev.target.closest("[data-usr-acao]");
-    if (!b) return;
-    const a = b.dataset.usrAcao, usr = b.dataset.usr;
-    if (a === "excluir") return renderUsuarios(lista, null, usr);
-    if (a === "perfil") return renderUsuarios(lista, null, "perfil:" + usr);
-    if (a === "acesso") return renderUsuarios(lista, null, "acesso:" + usr);
-    if (a === "confirmar-acesso") {
-      renderUsuarios(lista, null, "acesso:" + usr, true);
-      return carregarUsuarios(await alterarAcesso(usr, b.dataset.liberar === "sim"));
-    }
-    if (a === "cancelar") return renderUsuarios(lista);
-    if (a === "confirmar") {
-      renderUsuarios(lista, null, usr, true);
-      const res = await excluirUsuario(usr);
-      return carregarUsuarios(res);
-    }
-    if (a === "confirmar-perfil") {
-      renderUsuarios(lista, null, "perfil:" + usr, true);
-      const res = await alterarPerfil(usr, b.dataset.perfil);
-      return carregarUsuarios(res);
-    }
-  };
-}
-
-/** Pede ao servidor (noctus-admin-usuarios) a troca de perfil; ele confere de novo quem pede. */
-async function alterarPerfil(username, perfil) {
-  try {
-    const r = await fetch(`${SB_URL}/functions/v1/noctus-admin-usuarios`, {
-      method: "POST",
-      headers: { apikey: SB_KEY, Authorization: `Bearer ${sessaoAtual().accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ acao: "perfil", username, perfil }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.ok) return { erro: true, texto: j.error || `Não foi possível alterar o perfil (HTTP ${r.status}).` };
-    return { texto: `Perfil alterado para ${perfil === "admin" ? "Administrador" : "Usuário"}. Vale a partir do próximo login dessa pessoa.` };
-  } catch {
-    return { erro: true, texto: "Não foi possível alterar o perfil. Verifique a conexão e tente de novo." };
-  }
-}
-
-/** Libera ou bloqueia, no servidor, a leitura dos cadastros da empresa (28/12/2026). Vale na hora: não precisa entrar de novo. */
-async function alterarAcesso(username, aprovado) {
-  const falha = { erro: true, texto: "Não foi possível alterar o acesso. Verifique a conexão e tente de novo." };
-  try {
-    const r = await fetch(`${SB_URL}/functions/v1/noctus-admin-usuarios`, {
-      method: "POST",
-      headers: { apikey: SB_KEY, Authorization: `Bearer ${sessaoAtual().accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ acao: "acesso", username, aprovado }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.ok) return j.error ? { erro: true, texto: j.error } : falha;
-    return { texto: aprovado ? "Acesso liberado. A pessoa precisa só recarregar a página." : "Acesso bloqueado." };
-  } catch { return falha; }
+/** Etiqueta na linha "Usuários" das Configurações; se o servidor não responder, a linha fica sem ela. */
+async function mostrarQtdUsuarios() {
+  const c = await usuarios().contar(), el = $("cfg-usuarios-qtd");
+  el.classList.toggle("oculto", !c);
+  if (!c) return;
+  el.textContent = c.sem ? `${c.sem} sem módulos` : `${c.total} ${c.total === 1 ? "usuário" : "usuários"}`;
+  el.classList.toggle("usr__tag--aviso", c.sem > 0);
 }
 
 /**
@@ -1056,28 +917,6 @@ async function baixarCopiaSeguranca() {
     msg.innerHTML = `<div class="alerta erro">${MSG_FALHA_COMUNICACAO}</div>`;
   } finally {
     btn.disabled = false; btn.textContent = rotulo;
-  }
-}
-
-/**
- * Pede ao servidor (função noctus-admin-usuarios) para excluir o usuário. Não dá
- * pra fazer daqui: apagar a conta de acesso e os arquivos exige a chave de
- * serviço, que nunca fica no navegador. O servidor confere de novo que quem
- * pede é o administrador e recusa excluir a conta do próprio administrador.
- */
-async function excluirUsuario(username) {
-  try {
-    const r = await fetch(`${SB_URL}/functions/v1/noctus-admin-usuarios`, {
-      method: "POST",
-      headers: { apikey: SB_KEY, Authorization: `Bearer ${sessaoAtual().accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ acao: "excluir", username }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.ok) return { erro: true, texto: j.error || `Não foi possível excluir (HTTP ${r.status}).` };
-    const n = j.anexosRemovidos || 0;
-    return { texto: `Usuário excluído${n ? `, com ${n} ${n === 1 ? "anexo" : "anexos"}` : ""}.` };
-  } catch {
-    return { erro: true, texto: "Não foi possível excluir. Verifique a conexão e tente de novo." };
   }
 }
 
@@ -1252,7 +1091,7 @@ function ligarConfig() {
   // "Restaurar padrão": grava o padrão (130,30) NO MÊS mostrado — não apaga
   // histórico, e dá pra desfazer só regravando o valor certo.
   $("cfg-padrao").onclick = () => salvarOtn(OTN_PADRAO, $("cfg-mes").value || mesAtual());
-  $("cfg-usuarios-atualizar").onclick = () => carregarUsuarios();
+  $("cfg-abrir-usuarios").onclick = () => { irPara("usuarios"); usuarios().abrir(); };
   const btnCopia = $("cfg-copia-baixar");   // defensivo: o JS pode ir ao ar antes do HTML
   if (btnCopia) btnCopia.onclick = () => baixarCopiaSeguranca();
   document.querySelectorAll("#cfg-aparencia [data-tema]").forEach((b) => {
@@ -2603,7 +2442,7 @@ function ehAdmin() {
  * de usuários (dado de outras pessoas).
  */
 async function adminConfirmadoNoServidor() {
-  const token = sessaoAtual()?.accessToken;
+  const token = await tokenServidor();
   if (!token) return false;
   try {
     const r = await fetch(`${SB_URL}/auth/v1/user`, {
@@ -4154,7 +3993,6 @@ function renderAparencia() {
  * em qualquer computador. Seção oculta não busca dados (lista de usuários):
  * só busca quando for aberta.
  */
-function secaoOculta(id) { return lerSecoesOcultas().includes(id); }
 function renderSecoesOcultas() {
   const ocultas = lerSecoesOcultas();
   document.querySelectorAll("#tela-config [data-secao]").forEach((sec) => {
@@ -4180,7 +4018,6 @@ function alternarSecao(id) {
   const abrindo = atuais.includes(id);
   mudarPrefs({ secoesOcultas: abrindo ? atuais.filter((x) => x !== id) : [...atuais, id] });
   renderSecoesOcultas();
-  if (abrindo && id === "usuarios") carregarUsuarios();
 }
 function falhaSync(e) {
   if (e?.message !== "sem-login") registrarErro(e, "sincronização das conferências com o servidor");
@@ -4374,14 +4211,12 @@ async function sincronizarOtn() {
 
 let prefsCarregadas = Promise.resolve();
 function iniciarSincronizacao() {
-  prefsCarregadas = sincronizarPrefs();
   carregarCadastros(servidor).then(() => {
     if (estado.dados) { recalcularPoderes(); if (telaAtual === "revisao") render(); }
   }).catch((e) => {
     // usuário novo, ainda não liberado: avisa logo ao abrir, antes de a pessoa escolher o relatório
     if (e?.naoLiberado) $("upload-msg").innerHTML = `<div class="alerta erro">${escAnexo(e.message)}</div>`;
   });
-  sincronizarOtn();
   sincronizarTudo();
   setInterval(() => { if (Object.keys(lerPendentes()).length) enviarPendentes(); }, 30 * 1000);
   setInterval(() => { if (document.visibilityState === "visible") sincronizarTudo(); }, 2 * 60 * 1000);
@@ -4410,11 +4245,27 @@ ligarRevisao();
 ligarAnexos();
 ligarResumo();
 ligarRenovacaoDeSessao();
-iniciarSincronizacao();
-if (new URLSearchParams(location.search).get("config") === "1") {
+/**
+ * 29/12/2026: o módulo só abre para quem o tem liberado (Configurações > Usuários). As Configurações valem para o NOCTUS
+ * inteiro, então abrem para todos, e quem não tem o módulo só não sincroniza conferências. Se a última resposta do servidor
+ * já liberava, a tela abre na hora e a confirmação vem depois; sem ela, a tela de envio espera escondida.
+ */
+async function entrar(emConfig) {
+  prefsCarregadas = sincronizarPrefs();
+  sincronizarOtn();
+  const jaTinha = modulosGuardados()?.includes("conferencia");
+  if (!emConfig && !jaTinha) document.documentElement.classList.add("abrindo-config");
+  if (!emConfig && jaTinha) anuncioPrimeiraVez();
+  const situacao = await situacaoModulo("conferencia", tokenServidor);
+  if (situacao !== "sim") { if (!emConfig) telaSemModulo(situacao); return; }
+  if (!emConfig) document.documentElement.classList.remove("abrindo-config");
+  iniciarSincronizacao();
+  if (!emConfig && !jaTinha) anuncioPrimeiraVez();
+}
+const abrirEmConfig = new URLSearchParams(location.search).get("config") === "1";
+entrar(abrirEmConfig).catch((e) => registrarErro(e, "abertura da Conferência"));
+if (abrirEmConfig) {
   configAbertaViaHome = true;
   abrirConfig();
   document.documentElement.classList.remove("abrindo-config");   // 03/11/2026: a tela de envio só ficou escondida até aqui
-} else {
-  anuncioPrimeiraVez();
 }
