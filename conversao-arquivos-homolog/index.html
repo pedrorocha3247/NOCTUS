@@ -17,19 +17,26 @@
 <script src="../noctus-erros.js"></script>
 <!-- versão dos arquivos: trocar TODOS os ?v= a cada publicação, senão o navegador mistura versão nova com antiga -->
 <script type="importmap">{"imports":{
-  "../modulos.js": "../modulos.js?v=20261229-f2cd00",
-  "../remessas/comum.js": "../remessas/comum.js?v=20261229-f2cd00",
-  "../remessas/lista.js": "../remessas/lista.js?v=20261229-f2cd00",
-  "../remessas/python.js": "../remessas/python.js?v=20261229-f2cd00",
-  "./correios.js": "./correios.js?v=20261229-f2cd00",
-  "./conciliacao.js": "./conciliacao.js?v=20261229-f2cd00"
+  "../modulos.js": "../modulos.js?v=20261229-2625d1",
+  "../remessas/comum.js": "../remessas/comum.js?v=20261229-2625d1",
+  "../remessas/lista.js": "../remessas/lista.js?v=20261229-2625d1",
+  "../remessas/python.js": "../remessas/python.js?v=20261229-2625d1",
+  "./correios.js": "./correios.js?v=20261229-2625d1",
+  "./conciliacao.js": "./conciliacao.js?v=20261229-2625d1",
+  "./anuncio.js": "./anuncio.js?v=20261229-2625d1"
 }}</script>
-<link rel="stylesheet" href="./conversao.css?v=20261229-f2cd00">
+<link rel="stylesheet" href="./conversao.css?v=20261229-2625d1">
 </head>
 <body>
 
 <header class="topo">
-  <h1>Conversão de Arquivos</h1>
+  <div class="topo-titulo">
+    <h1>Conversão de Arquivos</h1>
+    <button type="button" class="anuncio-link" id="btn-anuncio" aria-haspopup="dialog" hidden>
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="15" height="14" rx="3"/><path d="M17 10l5-3v10l-5-3z"/></svg>
+      Assistir ao anúncio
+    </button>
+  </div>
   <a class="voltar" href="../#/">Voltar</a>
 </header>
 
@@ -109,6 +116,20 @@
 </main>
 
 <noscript><p style="padding:2rem;text-align:center">Este módulo precisa de JavaScript ligado no navegador.</p></noscript>
-<script type="module" src="./conversao.js?v=20261229-f2cd00"></script>
+<!-- anúncio do módulo: o vídeo só é baixado ao abrir -->
+<div class="anuncio-modal" id="anuncio-modal" role="dialog" aria-modal="true" aria-label="Anúncio da Conversão de Arquivos" hidden>
+  <div class="anuncio-caixa">
+    <button type="button" class="anuncio-fechar" id="anuncio-fechar" aria-label="Fechar o anúncio">✕</button>
+    <video id="anuncio-video" playsinline controls preload="none"
+           data-horizontal="../conversao-arquivos/anuncio-noctus-conversao-h.mp4"
+           data-vertical="../conversao-arquivos/NOCTUS_anuncio_conversao_A_telas.mp4"></video>
+    <button type="button" class="anuncio-som" id="anuncio-som" hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>
+      Ativar som
+    </button>
+    <p class="anuncio-erro" id="anuncio-erro" hidden>Não foi possível carregar o anúncio agora. Tente de novo em alguns minutos.</p>
+  </div>
+</div>
+<script type="module" src="./conversao.js?v=20261229-2625d1"></script>
 </body>
 </html>
