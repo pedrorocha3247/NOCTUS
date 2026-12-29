@@ -7,6 +7,7 @@ import { $, esc, plural, alerta, msgErro, ligarAbas, ligarSolta, abrirModulo, ba
 import { listaArquivos, quadros } from "../remessas/lista.js";
 import { converterEnvio, ehPlanilha, ehTxt } from "./correios.js";
 import { converterConciliacao } from "./conciliacao.js";
+import { ligarAnuncio } from "./anuncio.js";
 
 const FALHA = "Confira se o arquivo está certo e tente de novo; se continuar, avise o Rocha.";
 const lerItens = (itens) => Promise.all(itens.map(async (i) => ({ rel: i.rel, bytes: new Uint8Array(await i.arquivo.arrayBuffer()) })));
@@ -84,5 +85,5 @@ function ligarConciliacao() {
   $("baixar-con").addEventListener("click", () => baixar(feito));
 }
 
-abrirModulo("conversao-arquivos", () => { ligarTelegramas(); ligarConciliacao(); ligarAbas($("abas")); })
+abrirModulo("conversao-arquivos", () => { ligarTelegramas(); ligarConciliacao(); ligarAbas($("abas")); ligarAnuncio(); })
   .catch((e) => { try { window.NoctusErros?.registrar(e, "abrir Conversão de Arquivos"); } catch { /* segue */ } });
