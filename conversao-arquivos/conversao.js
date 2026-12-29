@@ -13,12 +13,12 @@ const lerItens = (itens) => Promise.all(itens.map(async (i) => ({ rel: i.rel, by
 
 async function executar(botao, msg, res, fazer) {
   const rotulo = botao.textContent;
-  botao.disabled = true; botao.textContent = "Convertendo…"; $(msg).innerHTML = ""; $(res).hidden = true;
+  botao.disabled = true; botao.setAttribute("aria-busy", "true"); botao.textContent = "Convertendo…"; $(msg).innerHTML = ""; $(res).hidden = true;
   try {
     await fazer();
     $(res).hidden = false; $(res).scrollIntoView({ block: "nearest" }); $(res).focus({ preventScroll: true });
   } catch (e) { $(msg).innerHTML = alerta("erro", esc(msgErro(e, "O arquivo não foi convertido", FALHA))); }
-  botao.textContent = rotulo; botao.disabled = false;
+  botao.textContent = rotulo; botao.removeAttribute("aria-busy"); botao.disabled = false;
 }
 
 /* ------------------------------------------------------------ telegramas */

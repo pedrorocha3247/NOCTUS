@@ -175,3 +175,33 @@ select,.campo{min-height:40px;padding:.45rem .75rem;border:1px solid var(--color
   .tabela thead th{letter-spacing:0;font-size:.7rem}
   .acoes .botao,.res-baixar,.res-baixar select,.res-baixar .botao{width:100%}
 }
+
+/* ---- só da Conversão (29/12/2026): envio em duas colunas. Não faz parte da base comum com remessas.css ---- */
+.envio{display:grid;grid-template-columns:300px minmax(0,1fr);gap:1.25rem}
+.envio__arq{display:flex;flex-direction:column;min-width:0}
+.envio .rotulo{margin-bottom:.6rem}
+.envio b{display:flex;flex-direction:column;font-size:.9rem;font-weight:700;color:var(--color-text)}
+.envio small{font-size:.78rem;font-weight:500;color:var(--color-text-secondary)}
+.envio .escolha{display:flex;flex-direction:column;gap:.5rem;margin:0;padding:0;border:0;background:none}
+.envio .escolha span{display:flex;align-items:center;gap:.8rem;padding:.8rem .9rem;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface-raised)}
+.envio .escolha input:checked+span{border-color:var(--color-green);background:var(--color-green-dim);box-shadow:none}
+.envio .escolha input:checked+span svg{color:var(--color-green)}
+.envio svg{flex:none}
+.envio__info{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1rem;color:var(--color-text-secondary)}
+.envio__info li{display:flex;align-items:center;gap:.8rem}
+.envio .solta{flex:1;min-height:200px}
+.envio .solta.cheia{flex:none;min-height:0}
+.envio .solta__ico{width:56px;height:56px;background:var(--color-green-dim);color:var(--color-green)}
+.envio .solta strong{font-size:1rem}
+.envio .solta.cheia strong{font-size:.9rem}
+.envio .acoes{margin-top:.75rem}
+.envio .acoes .botao{width:100%;min-height:46px}
+.envio .botao.principal:disabled{opacity:1;border-color:var(--color-border);background:var(--color-surface-raised);color:var(--color-text-muted)}
+.envio .botao.principal[aria-busy="true"]{color:var(--color-text)}
+.local{display:flex;align-items:center;justify-content:flex-end;gap:.4rem;margin:.9rem 0 0;font-size:.8rem;color:var(--color-text-secondary)}
+.local svg{flex:none}
+@media (max-width:720px){
+  .envio{grid-template-columns:minmax(0,1fr)}
+  .envio .solta{min-height:150px}
+  .local{justify-content:center}
+}

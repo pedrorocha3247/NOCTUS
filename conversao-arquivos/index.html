@@ -17,14 +17,14 @@
 <script src="../noctus-erros.js"></script>
 <!-- versão dos arquivos: trocar TODOS os ?v= a cada publicação, senão o navegador mistura versão nova com antiga -->
 <script type="importmap">{"imports":{
-  "../modulos.js": "../modulos.js?v=20261229-9ae95d",
-  "../remessas/comum.js": "../remessas/comum.js?v=20261229-9ae95d",
-  "../remessas/lista.js": "../remessas/lista.js?v=20261229-9ae95d",
-  "../remessas/python.js": "../remessas/python.js?v=20261229-9ae95d",
-  "./correios.js": "./correios.js?v=20261229-9ae95d",
-  "./conciliacao.js": "./conciliacao.js?v=20261229-9ae95d"
+  "../modulos.js": "../modulos.js?v=20261229-f2cd00",
+  "../remessas/comum.js": "../remessas/comum.js?v=20261229-f2cd00",
+  "../remessas/lista.js": "../remessas/lista.js?v=20261229-f2cd00",
+  "../remessas/python.js": "../remessas/python.js?v=20261229-f2cd00",
+  "./correios.js": "./correios.js?v=20261229-f2cd00",
+  "./conciliacao.js": "./conciliacao.js?v=20261229-f2cd00"
 }}</script>
-<link rel="stylesheet" href="./conversao.css?v=20261229-9ae95d">
+<link rel="stylesheet" href="./conversao.css?v=20261229-f2cd00">
 </head>
 <body>
 
@@ -43,17 +43,28 @@
   <div id="p-telegramas" role="tabpanel" aria-labelledby="tab-telegramas">
     <section class="cartao">
       <h2>Gerar os CSVs dos Correios</h2>
-      <span class="rotulo">O que você vai enviar</span>
-      <div class="escolha" role="radiogroup" aria-label="O que você vai enviar"><label><input type="radio" name="tipo-tel" value="pasta" checked><span>Pasta do dia</span></label><label><input type="radio" name="tipo-tel" value="zip"><span>Arquivo .zip</span></label><label><input type="radio" name="tipo-tel" value="planilha"><span>Planilha</span></label></div>
-      <div class="solta" id="solta-tel" role="button" tabindex="0" aria-controls="arq-tel">
-          <span class="solta__ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></span>
-          <strong></strong>
-          <span class="solta__ajuda"></span>
+      <div class="envio">
+        <div>
+          <span class="rotulo">O que você vai enviar</span>
+          <div class="escolha" role="radiogroup" aria-label="O que você vai enviar">
+            <label><input type="radio" name="tipo-tel" value="pasta" checked><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b>Pasta do dia<small>Uma subpasta por modelo</small></b></span></label>
+            <label><input type="radio" name="tipo-tel" value="zip"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 6h2M10 9h2M10 12h2M10 15h2v3h-2z"/></svg><b>Arquivo .zip<small>A pasta do dia compactada</small></b></span></label>
+            <label><input type="radio" name="tipo-tel" value="planilha"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></svg><b>Planilha<small>SMT/SAC, .xls ou .xlsx</small></b></span></label>
+          </div>
         </div>
-        <input type="file" id="arq-tel" class="oculto" accept="">
-        <ul class="arquivos" id="lista-tel" aria-label="Arquivos escolhidos"></ul>
-      <div class="acoes"><p class="sub"></p><button type="button" class="botao principal" id="btn-tel" disabled>Converter</button></div>
+        <div class="envio__arq">
+          <div class="solta" id="solta-tel" role="button" tabindex="0" aria-controls="arq-tel">
+            <span class="solta__ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></span>
+            <strong></strong>
+            <span class="solta__ajuda"></span>
+          </div>
+          <input type="file" id="arq-tel" class="oculto" accept="">
+          <ul class="arquivos" id="lista-tel" aria-label="Arquivos escolhidos"></ul>
+          <div class="acoes"><button type="button" class="botao principal" id="btn-tel" disabled>Converter</button></div>
+        </div>
+      </div>
       <div class="msgs" id="msg-tel" aria-live="polite"></div>
+      <p class="local"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Convertido neste computador: nada é enviado nem guardado</p>
     </section>
     <section class="cartao" id="res-tel" hidden tabindex="-1" aria-labelledby="res-tel-tit">
       <div class="res-topo"><div><h2 id="res-tel-tit"></h2><p class="sub" id="res-tel-sub"></p></div>
@@ -67,15 +78,27 @@
   <div id="p-conciliacao" role="tabpanel" aria-labelledby="tab-conciliacao" hidden>
     <section class="cartao">
       <h2>Organizar o relatório de conciliação</h2>
-      <div class="solta" id="solta-con" role="button" tabindex="0" aria-controls="arq-con">
-          <span class="solta__ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></span>
-          <strong>Clique ou arraste o relatório de conciliação</strong>
-          <span class="solta__ajuda">Excel exportado do SCK (RELRegistroConc), .xls ou .xlsx</span>
+      <div class="envio">
+        <div>
+          <span class="rotulo">Como funciona</span>
+          <ul class="envio__info">
+            <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg><b>Você envia<small>RELRegistroConc do SCK, .xls ou .xlsx</small></b></li>
+            <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg><b>Você recebe<small>Excel organizado em 7 colunas</small></b></li>
+          </ul>
         </div>
-        <input type="file" id="arq-con" class="oculto" accept=".xls,.xlsx">
-        <ul class="arquivos" id="lista-con" aria-label="Arquivos escolhidos"></ul>
-      <div class="acoes"><p class="sub"></p><button type="button" class="botao principal" id="btn-con" disabled>Organizar</button></div>
+        <div class="envio__arq">
+          <div class="solta" id="solta-con" role="button" tabindex="0" aria-controls="arq-con">
+            <span class="solta__ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></span>
+            <strong>Clique ou arraste o relatório de conciliação</strong>
+            <span class="solta__ajuda">Excel exportado do SCK (RELRegistroConc), .xls ou .xlsx</span>
+          </div>
+          <input type="file" id="arq-con" class="oculto" accept=".xls,.xlsx">
+          <ul class="arquivos" id="lista-con" aria-label="Arquivos escolhidos"></ul>
+          <div class="acoes"><button type="button" class="botao principal" id="btn-con" disabled>Organizar</button></div>
+        </div>
+      </div>
       <div class="msgs" id="msg-con" aria-live="polite"></div>
+      <p class="local"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Convertido neste computador: nada é enviado nem guardado</p>
     </section>
     <section class="cartao" id="res-con" hidden tabindex="-1" aria-labelledby="res-con-tit">
       <div class="res-topo"><div><h2 id="res-con-tit"></h2><p class="sub" id="res-con-sub"></p></div>
@@ -86,6 +109,6 @@
 </main>
 
 <noscript><p style="padding:2rem;text-align:center">Este módulo precisa de JavaScript ligado no navegador.</p></noscript>
-<script type="module" src="./conversao.js?v=20261229-9ae95d"></script>
+<script type="module" src="./conversao.js?v=20261229-f2cd00"></script>
 </body>
 </html>
