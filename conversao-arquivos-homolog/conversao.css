@@ -244,3 +244,18 @@ select,.campo{min-height:40px;padding:.45rem .75rem;border:1px solid var(--color
 @keyframes anuncio-entra{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.anuncio-modal{animation:none}}
 .anuncio-fechar:focus-visible,.anuncio-som:focus-visible{outline:2px solid var(--color-blue);outline-offset:3px}
+
+/* ---- só da Conversão (29/12/2026): as duas abas como cartões baixos, ocupando a largura toda (modelo C).
+   Sem o traço que passava 1 px da faixa e criava uma barra de rolagem ao lado das abas. ---- */
+.abas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;border-bottom:0;overflow:visible}
+.aba{display:flex;align-items:center;gap:.7rem;min-width:0;margin:0;padding:.45rem .7rem;justify-content:center;text-align:left;white-space:normal;
+  border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface);
+  transition:border-color var(--transition-fast),background var(--transition-fast),color var(--transition-fast)}
+.aba:hover{border-color:var(--color-green)}
+.aba[aria-selected="true"]{border-color:var(--color-green);background:var(--color-green-dim)}
+.aba:focus-visible{outline-offset:2px}
+.aba__ico{display:flex;flex:none;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:var(--color-surface-raised)}
+.aba[aria-selected="true"] .aba__ico{background:var(--color-green);color:#fff}
+.aba__txt{min-width:0}
+@media (max-width:720px){.abas{grid-template-columns:minmax(0,1fr);gap:.5rem}}
+.aba__ico svg{width:18px;height:18px}
