@@ -1265,6 +1265,24 @@ function desenharCalendario() {
       `${tem ? ` aria-pressed="${iso === estado.atual}"` : " disabled"}>${dt.getDate()}</button>`;
   }
   caixa.innerHTML = html;
+  desenharAnos(a);
+}
+/* 31/12/2026 (pedido do Rocha): troca de ano direto no calendário. Sempre 2026 e 2027, mais o ano de hoje e os anos com fluxo. */
+function anosDoCalendario() {
+  return [...new Set([2026, 2027, new Date().getFullYear(), ...[...estado.datas.keys()].map((iso) => Number(iso.slice(0, 4)))])].sort();
+}
+function desenharAnos(aberto) {
+  const caixa = $("cal-anos");
+  if (!caixa) return;
+  caixa.innerHTML = anosDoCalendario().map((ano) =>
+    `<button type="button" class="cal-ano" data-ano="${ano}" aria-pressed="${ano === aberto}">${ano}</button>`).join("");
+}
+/** Vai para o mês do último fluxo importado no ano; sem fluxo, janeiro (indo para a frente) ou dezembro (voltando). */
+function irParaAno(ano) {
+  const ultima = [...estado.datas.keys()].filter((iso) => Number(iso.slice(0, 4)) === ano).sort().at(-1);
+  estado.calMes = [ano, ultima ? Number(ultima.slice(5, 7)) - 1 : ano > estado.calMes[0] ? 0 : 11];
+  desenharCalendario();
+  $("cal-anos")?.querySelector(`[data-ano="${ano}"]`)?.focus();
 }
 function abrirCalendario(abrir) {
   const pop = $("cal-pop"), btn = $("btn-cal");
@@ -1426,6 +1444,11 @@ function ligarTela() {
   ligar("btn-cal", () => abrirCalendario());
   ligar("cal-ant", () => andarMes(-1));
   ligar("cal-prox", () => andarMes(1));
+  $("cal-anos")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();   // os botões são redesenhados no clique: sem isto o "clique fora" fecharia o calendário
+    const b = ev.target.closest("[data-ano]");
+    if (b) irParaAno(Number(b.dataset.ano));
+  });
   ligar("cal-hoje", () => { const h = hojeIso(); estado.calMes = [Number(h.slice(0, 4)), Number(h.slice(5, 7)) - 1]; desenharCalendario(); });
   ligar("cal-dias", (ev) => {
     const d = ev.target.closest(".cal-dia.tem");

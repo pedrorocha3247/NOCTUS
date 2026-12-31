@@ -14,7 +14,10 @@
  * para não quebrar se o sistema de origem acrescentar uma linha ou coluna.
  *
  * Regras de negócio:
- *   - a data vem do próprio arquivo ("03-11") e recebe o ANO VIGENTE (03/11/2026);
+ *   - a data vem do próprio arquivo ("03-11") sem ano; recebe o ano que a deixa MAIS PERTO DE HOJE
+ *     (31/12/2026, pedido do Rocha): "04-01" importado em 31/12/2026 é 04/01/2027, e "31-12" importado
+ *     em 02/01/2027 é 31/12/2026. Antes valia sempre o ano vigente. Limite: relatório com mais de
+ *     6 meses de distância de hoje cai no ano vizinho (a mensagem de importação mostra a data completa);
  *   - entra na tabela só a empresa com valor diferente de zero naquela data;
  *   - um valor que não dá para ler NÃO é tratado como zero: o arquivo é recusado,
  *     para nunca sumir um pagamento da tabela em silêncio.
@@ -51,17 +54,27 @@ export function lerValor(v) {
 }
 
 /**
- * Data do relatório. "03-11" ou "03/11" → { dia: 3, mes: 11 } com o ano vigente;
+ * Ano de uma data sem ano ("dd-mm"): entre o ano anterior, o atual e o seguinte, o que a deixa mais perto de `hoje`.
+ */
+function anoMaisProximo(dia, mes, hoje) {
+  const ref = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime();
+  const distancia = (ano) => Math.abs(new Date(ano, mes - 1, dia).getTime() - ref);
+  const atual = hoje.getFullYear();
+  return [atual - 1, atual + 1].reduce((melhor, ano) => (distancia(ano) < distancia(melhor) ? ano : melhor), atual);
+}
+
+/**
+ * Data do relatório. "03-11" ou "03/11" → 3 de novembro, com o ano mais próximo de hoje;
  * aceita também data completa ("03/11/2026") ou célula de data do Excel.
  * Devolve null quando a célula não é uma data.
  */
-export function lerData(v, anoVigente) {
+export function lerData(v, hoje = new Date()) {
   if (v instanceof Date && !Number.isNaN(v.getTime())) {
     return montarData(v.getDate(), v.getMonth() + 1, v.getFullYear());
   }
   const t = limpo(v);
   let m = /^(\d{1,2})[-/.](\d{1,2})$/.exec(t);
-  if (m) return montarData(Number(m[1]), Number(m[2]), anoVigente, t);
+  if (m) return montarData(Number(m[1]), Number(m[2]), anoMaisProximo(Number(m[1]), Number(m[2]), hoje), t);
   m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t);
   if (m) return montarData(Number(m[1]), Number(m[2]), Number(m[3]), t);
   return null;
@@ -85,7 +98,7 @@ const ehRotuloTotal = (t) => /total/i.test(t);
  * { datas: [{ iso, rotulo, bruto, empresas: [{ empresa, unidade, saidas }], total }], colunas }.
  * `empresas` vem só com quem tem valor ≠ 0, na ordem das colunas do relatório.
  */
-export function lerFluxoCaixa(linhas, { anoVigente = new Date().getFullYear() } = {}) {
+export function lerFluxoCaixa(linhas, { hoje = new Date() } = {}) {
   if (!Array.isArray(linhas) || !linhas.length) {
     throw avisoLeitura("A planilha está vazia. Confira se é o relatório de fluxo de caixa exportado em Excel.");
   }
@@ -98,7 +111,7 @@ export function lerFluxoCaixa(linhas, { anoVigente = new Date().getFullYear() } 
     const rotuloLinha = l.map(limpo).find((t) => t && !/^[\d\s.,()\-/R$]+$/i.test(t)) || "";
     if (ehRotuloTotal(rotuloLinha)) continue;           // "Sub Total =>" etc.
     for (let j = 0; j < l.length; j++) {
-      const d = lerData(l[j], anoVigente);
+      const d = lerData(l[j], hoje);
       if (!d) continue;
       linhasData.push({ i, j, d });
       break;

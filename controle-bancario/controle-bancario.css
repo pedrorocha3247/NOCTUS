@@ -129,6 +129,11 @@ h2{font-size:.95rem;font-weight:700;margin:0 0 1rem;letter-spacing:-.01em}
 .cal-nav{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:8px;
   background:transparent;color:var(--color-text);cursor:pointer}
 .cal-nav:hover{background:var(--color-blue-dim)}
+.cal-anos{display:flex;justify-content:center;gap:.4rem}
+.cal-ano{padding:.2rem .85rem;border:1px solid var(--color-border);border-radius:999px;background:transparent;color:var(--color-text-secondary);font:inherit;font-size:.75rem;font-weight:700;cursor:pointer}
+.cal-ano:hover{border-color:var(--color-blue)}
+.cal-ano[aria-pressed="true"]{background:var(--color-blue);border-color:var(--color-blue);color:#fff}
+.cal-ano:focus-visible{outline:2px solid var(--color-blue);outline-offset:2px}
 .cal-semana,.cal-dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
 .cal-semana{font-size:.7rem;font-weight:700;color:var(--color-text-secondary)}
 .cal-dia{height:38px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;border:0;
