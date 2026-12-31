@@ -258,5 +258,7 @@ export function composicaoParaGravar(c) {
       ...(x.tipo === "adicionados" ? { linhas: x.linhas.map((l) => ({ data: l.data?.iso || null, historico: l.historico, valor: l.valor })) } : {}),
     })),
     saldoAnterior: c.saldoAnterior,
+    // conta de pagamento (pagamento.js): também sem nome nem histórico
+    ...(c.perfil ? { perfil: c.perfil, situacao: c.situacao, saldoExtrato: c.saldoExtrato } : {}),
   };
 }

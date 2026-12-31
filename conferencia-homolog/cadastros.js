@@ -55,5 +55,7 @@ function parte(nome) {
 export const contasDoSaldo = () => parte("saldo");
 /** "<agência>/<conta>" (só dígitos) → código da conta no SCK (Conciliações). */
 export const codigosSck = () => parte("sck");
+/** "<agência>/<conta>" → perfil das regras de conciliação ("pagamento"); conta fora da lista usa as de recebimento. */
+export const perfisConciliacao = () => parte("conciliacao") || {};
 /** Contas de outra empresa aceitas em "Outros Bancos": { código da empresa: [{ banco, agencia, conta }] } */
 export const contasOutrosBancos = () => parte("outros_bancos");

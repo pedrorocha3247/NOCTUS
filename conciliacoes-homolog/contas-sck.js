@@ -6,10 +6,11 @@
  *
  * Desde 28/12/2026 os dois vêm do banco (o site é público). Para habilitar uma conta nova, acrescente uma linha em
  * config_noctus, chave "cadastro_contas", campo "sck": { "<agência>/<conta>" só com dígitos: "código no SCK" }.
- * Nada mais no módulo precisa mudar: a empresa aparece sozinha na tela, com a conta nova embaixo dela.
+ * A empresa aparece sozinha na tela, com a conta nova embaixo dela. Conta que recebe transferência e paga fornecedores em
+ * lote também entra em "conciliacao": { "<agência>/<conta>": "pagamento" }; sem isso, valem as regras de recebimento.
  */
 import { CONTAS_EMPRESA } from "../conferencia/contas.js";
-import { codigosSck } from "../conferencia/cadastros.js";
+import { codigosSck, perfisConciliacao } from "../conferencia/cadastros.js";
 
 const soDigitos = (v) => String(v ?? "").replace(/\D/g, "");
 const chaveConta = (agencia, conta) => `${soDigitos(agencia)}/${soDigitos(conta)}`;
@@ -25,11 +26,11 @@ export function codigoBanco(banco) {
  * O id é o próprio código do SCK, que é único por conta.
  */
 export function contasHabilitadas() {
-  const codigos = codigosSck();
+  const codigos = codigosSck(), perfis = perfisConciliacao();
   return CONTAS_EMPRESA
     .map((c) => {
-      const codigoSck = codigos[chaveConta(c.agencia, c.conta)];
-      return codigoSck ? { ...c, codigoSck, id: codigoSck, banco3: codigoBanco(c.banco) } : null;
+      const chave = chaveConta(c.agencia, c.conta), codigoSck = codigos[chave];
+      return codigoSck ? { ...c, codigoSck, id: codigoSck, banco3: codigoBanco(c.banco), perfil: perfis[chave] || "recebimento" } : null;
     })
     .filter(Boolean);
 }

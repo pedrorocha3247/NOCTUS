@@ -16,11 +16,15 @@
  *
  * As contas que aparecem aqui vêm de contas.js (Conferência) mais o código do
  * SCK, em contas-sck.js: habilitar uma conta nova é acrescentar uma linha lá.
+ *
+ * Desde 31/12/2026 há dois perfis de conta, cada um com as suas regras: recebimento (composicao.js) e pagamento
+ * (pagamento.js). A leitura dos arquivos, o quadro e a gravação são os mesmos.
  */
 import { lerConciliacaoSck, linhasDoExcel } from "./sck.js";
 import { lerExtratoOfx, textoDoOfx } from "./ofx.js";
 import { montarConciliacao, conferirConta, rotuloConta } from "./comparar.js";
 import { comporDiferenca, composicaoParaGravar } from "./composicao.js";
+import { comporPagamento, favorecido } from "./pagamento.js";
 import { linhasImportacao, planilhaImportacao, nomeArquivoImportacao } from "./importacao.js";
 import { empresasHabilitadas, contaPorId } from "./contas-sck.js";
 import { carregarCadastros } from "../conferencia/cadastros.js";
@@ -121,13 +125,26 @@ const estado = {
   confirmarDeNovo: false,    // o aviso de "já foi gerada" está aberto, esperando "Gerar mesmo assim"
 };
 
+const contaDePagamento = () => estado.conta?.perfil === "pagamento";
+/** Composição da diferença com as regras do perfil da conta. */
+function comporAtual() {
+  const arquivos = { sck: estado.sck, ofx: estado.ofx };
+  return contaDePagamento() ? comporPagamento(arquivos) : comporDiferenca(arquivos);
+}
+/** Quadro com a situação geral. Na conta de pagamento, divergência na composição não deixa dizer "Tudo confere". */
+function quadroAtual() {
+  const q = montarConciliacao({ sck: estado.sck, ofx: estado.ofx });
+  if (contaDePagamento() && q.situacao === "conferido" && comporAtual()?.situacao === "divergente") q.situacao = "divergente";
+  return q;
+}
+
 /* ------------------------------------------------------------ servidor */
 /** Grava o resultado da conciliação. Reimportar a mesma conta e data substitui. */
 async function salvar() {
   const { conta, sck, ofx } = estado;
   const dataIso = sck?.data?.iso || ofx?.periodo?.fim?.iso;
   if (!conta || !dataIso) return null;
-  const quadro = montarConciliacao({ sck, ofx });
+  const quadro = quadroAtual();
   const linha = {
     conta_sck: conta.codigoSck,
     empresa_codigo: conta.codigo,
@@ -142,7 +159,7 @@ async function salvar() {
     comparacao: { situacao: quadro.situacao, linhas: quadro.linhas.map(({ chave, sck: s, banco, diferenca, situacao }) =>
                     ({ chave, sck: s, banco, diferenca, situacao })),
                   // estruturada para a Parte 2 (sem nome nem CPF/CNPJ: o FITID liga ao extrato)
-                  composicao: composicaoParaGravar(comporDiferenca({ sck, ofx })),
+                  composicao: composicaoParaGravar(comporAtual()),
                   // registro da planilha de importação gerada (evita importar duas vezes no SCK)
                   ...(estado.importacaoAnterior ? { importacao: estado.importacaoAnterior } : {}) },
     arquivo_sck: estado.nomeSck || null,
@@ -413,7 +430,7 @@ function desenharQuadro() {
   if (!estado.sck && !estado.ofx) { cartao.classList.add("oculto"); return; }
   cartao.classList.remove("oculto");
 
-  const q = montarConciliacao({ sck: estado.sck, ofx: estado.ofx });
+  const q = quadroAtual();
   const data = q.data?.rotulo || (q.data?.iso ? rotuloIso(q.data.iso) : "");
   $("quadro-titulo").textContent = data ? `Conciliação de ${data}` : "Conciliação";
   $("quadro-conta").textContent = estado.conta ? `${estado.conta.empresa} · ${rotuloConta(estado.conta)}` : "";
@@ -443,7 +460,7 @@ function desenharQuadro() {
         <div class="kpi-risco"></div>
         <div class="kpi-linha dif ${classeDif}"><dt>Diferença</dt>
           <dd>${l.diferenca == null || l.impedimento ? "—" : comSinal(l.diferenca)}</dd></div>
-        <p class="kpi-nota">${esc(l.impedimento || notas[l.chave] || "")}</p>
+        <p class="kpi-nota">${esc(l.impedimento || (l.justificado ? `Confere, com ${moeda(l.justificado)} em adicionados no SCK.` : notas[l.chave]) || "")}</p>
       </dl>
     </section>`;
   }).join("");
@@ -469,11 +486,14 @@ const GRUPOS = [
   ["divergencia", "Divergências", "acao-divergencia"],
 ];
 const valorOuTraco = (v) => (v == null ? "—" : moeda(v));
+/** Lote do SISPAG e quem está nele (só na tela, não é gravado). Lote grande mostra só a quantidade. */
+const textoLote = (l) => `${l.memo} ${moeda(l.valor)}: ${l.itens.length} ${l.itens.length === 1 ? "lançamento" : "lançamentos"}` +
+  (l.itens.length <= 4 ? ` (${l.itens.map((x) => `${favorecido(x.historico)} ${moeda(x.valor)}`).join("; ")})` : "");
 const dataCurta = (d) => d?.rotulo || (d?.iso ? rotuloIso(d.iso) : "");
 
 function desenharComposicao() {
   const cartao = $("cartao-composicao");
-  const c = comporDiferenca({ sck: estado.sck, ofx: estado.ofx });
+  const c = comporAtual();
   if (!c) { cartao.classList.add("oculto"); return; }
   cartao.classList.remove("oculto");
   aplicarRecolhimento();
@@ -483,24 +503,31 @@ function desenharComposicao() {
   const pilula = $("composicao-situacao");
   pilula.textContent = c.semOrigem == null ? "Falta o saldo" : c.fecha ? "Composição fecha" : "Diferença sem origem";
   pilula.className = `pilula selo ${c.semOrigem == null ? "indefinido" : c.fecha ? "confere" : "divergente"}`;
+  if (c.perfil) {   // conta de pagamento: item pendente nunca aparece como "fecha", mesmo que os valores se anulem
+    const [texto, classe] = { conferido: ["Composição fecha", "confere"], pendente: ["Itens a lançar", "pendente"],
+      divergente: ["Com divergência", "divergente"], indefinido: ["Falta o saldo", "indefinido"] }[c.situacao];
+    pilula.textContent = texto;
+    pilula.className = `pilula selo ${classe}`;
+  }
 
   /* conferência por tipo */
   $("tabela-regras").innerHTML = `<thead><tr><th>Tipo</th><th class="num">Banco</th><th class="num">SCK</th>` +
     `<th class="num">Diferença</th><th>Situação</th></tr></thead><tbody>` +
     (c.regras.length ? c.regras.map((r) => `<tr>
-      <td>${esc(r.rotulo)}<span class="detalhe">${esc(r.detalhe || "")}</span></td>
+      <td>${esc(r.rotulo)}<span class="detalhe">${esc(r.detalhe || "")}</span>${(r.lotes || []).map((l) =>
+        `<span class="detalhe">${esc(textoLote(l))}</span>`).join("")}</td>
       <td class="num" data-rotulo="Banco">${valorOuTraco(r.banco)}</td>
       <td class="num" data-rotulo="SCK">${valorOuTraco(r.sck)}</td>
       <td class="num" data-rotulo="Diferença">${r.diferenca == null ? "—" : comSinal(r.diferenca)}</td>
       <td><span class="selo ${r.situacao === "conferido" ? "confere" : r.situacao}">${TEXTO_REGRA[r.situacao]}</span></td>
-    </tr>`).join("") : `<tr><td colspan="5">Nenhum lançamento de cobrança, PIX QRS ou PIX recebido no dia.</td></tr>`) +
+    </tr>`).join("") : `<tr><td colspan="5">${c.perfil ? "Nenhuma transferência, pagamento, tarifa ou devolução no dia." : "Nenhum lançamento de cobrança, PIX QRS ou PIX recebido no dia."}</td></tr>`) +
     `</tbody>`;
 
   /* de onde vem a diferença */
   let corpo = "";
   for (const [grupo, titulo, classe] of GRUPOS) {
     const itens = c.componentes.filter((x) => x.grupo === grupo);
-    const temSaldoAnterior = grupo === "validar" && c.saldoAnterior;
+    const temSaldoAnterior = grupo === "validar" && !c.perfil && c.saldoAnterior;
     if (!itens.length && !temSaldoAnterior) continue;
     corpo += `<tr class="grupo"><td colspan="3"><span class="${classe}">${esc(titulo)}</span></td></tr>`;
     for (const x of itens) {
@@ -526,6 +553,7 @@ function desenharComposicao() {
         `${esc(resultado)}</td></tr>`;
     }
   }
+  if (c.perfil) corpo += linhasConferencia(c);
   if (c.semOrigem != null && !c.fecha) {
     const dica = !estado.sck?.adicionados?.linhas?.length
       ? "Investigar. O relatório não tem Lançamentos Adicionados: confira se faltam rendimentos na conciliação do SCK."
@@ -541,8 +569,19 @@ function desenharComposicao() {
     `<tr><td>Total explicado</td><td class="num">${comSinal(c.explicado)}</td><td></td></tr>` +
     (c.diferencaSaldo == null ? "" :
       `<tr class="total-dif"><td>Diferença do saldo (Banco − SCK)</td><td class="num">${comSinal(c.diferencaSaldo)}</td>` +
-      `<td>${c.fecha ? "A composição explica toda a diferença." : "A composição não explica toda a diferença."}</td></tr>`) +
+      `<td>${c.fecha && c.perfil && c.componentes.some((x) => x.grupo === "divergencia") ? "Os valores fecham na soma, mas há divergências acima." :
+        c.fecha ? "A composição explica toda a diferença." : "A composição não explica toda a diferença."}</td></tr>`) +
     `</tfoot>`;
+}
+
+/** Conta de pagamento: conferências de saldo, que não entram na soma. */
+function linhasConferencia(c) {
+  const linha = (titulo, detalhe, x) => (!x ? "" : `<tr><td>${esc(titulo)}<span class="detalhe">${esc(detalhe)}</span></td>` +
+    `<td class="num">${moeda(x.banco)}</td><td><span class="selo ${x.situacao === "conferido" ? "confere" : x.situacao}">${TEXTO_SITUACAO[x.situacao]}</span> ` +
+    `${esc(x.situacao === "indefinido" ? x.motivo : `SCK: ${moeda(x.sck)}${x.situacao === "divergente" ? `, diferença de ${comSinal(x.diferenca)}` : ""}`)}</td></tr>`);
+  const linhas = linha("Saldo anterior do extrato", "Contra a abertura no SCK: contábil − movimento do dia + adicionados", c.saldoAnterior) +
+    linha("Saldo do dia no extrato", "Contra o Saldo Extrato/Conta digitado no SCK", c.saldoExtrato);
+  return linhas && `<tr class="grupo"><td colspan="3"><span class="acao-validar">Conferência dos saldos (não entra na soma)</span></td></tr>${linhas}`;
 }
 
 /** Abre ou fecha o corpo da composição; o topo (título, diferença e situação) fica sempre à vista. */
@@ -563,7 +602,8 @@ const quandoBr = (iso) => {
 
 function desenharImportacao() {
   const cartao = $("cartao-importacao");
-  if (!estado.sck || !estado.ofx) { cartao.classList.add("oculto"); return; }
+  // a planilha é só dos PIX recebidos de clientes: não existe na conta de pagamento
+  if (!estado.sck || !estado.ofx || contaDePagamento()) { cartao.classList.add("oculto"); return; }
   cartao.classList.remove("oculto");
   let r;
   try { r = linhasImportacao({ sck: estado.sck, ofx: estado.ofx }); }

@@ -92,6 +92,13 @@ export function montarConciliacao({ sck = null, ofx = null } = {}) {
       extratoSemSinal ? "O extrato não informa saídas; o valor do banco não pode ser usado." : null),
   ];
 
+  // 31/12/2026 (Rocha): diferença do saldo exatamente igual aos Lançamentos Adicionados do SCK já está justificada
+  const adicionados = sck?.adicionados?.total ?? 0, saldo = linhas[0];
+  if (saldo.situacao === "divergente" && !zero(adicionados) && zero(r2(saldo.diferenca - adicionados))) {
+    saldo.situacao = "conferido";
+    saldo.justificado = adicionados;
+  }
+
   const situacao = linhas.some((l) => l.situacao === "divergente") ? "divergente"
     : linhas.some((l) => l.situacao === "indefinido") ? "indefinido"
     : "conferido";
