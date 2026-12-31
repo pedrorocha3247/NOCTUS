@@ -43,6 +43,7 @@ import { LINHAS_SALDO, IDS_SALDO, preencherContasSaldo, lerSaldo, formatarSaldo,
 import { carregarCadastros, contasDoSaldo } from "../conferencia/cadastros.js";
 import { situacaoModulo, telaSemModulo } from "../modulos.js";
 import { planejar, montarPosicoes, CONVERSA, NOMES, ORDEM } from "./transferencias.js";
+import { CHAVE_CADASTRO, cadastroValido, montarQuadro } from "./quadro-lancamento.js";
 
 const SB_URL = "https://wyyqjlwzphlhnplmirlg.supabase.co";
 const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind5eXFqbHd6cGhsaG5wbG1pcmxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMTU0MDcsImV4cCI6MjA5OTc5MTQwN30.8TEY_BZAm7P9vwuU0Eh5jzw6rgzcPOpTXk_gBU5FQJc";
@@ -506,6 +507,92 @@ const SITUACAO_TRANSF = {
   repassa: ["Recebe e repassa", "azul"], ok: ["Coberta", "ok"], semSaida: ["Sem saída", "neutra"],
 };
 
+/* Quadro de lançamento (31/12/2026, pedido do Rocha): o olho de cada transferência abre os dados para lançá-la no sistema.
+ * Um quadro aberto por vez. A escolha (histórico e competente) é de cada transferência e data, só na memória da página. */
+const quadro = { cadastro: null, erro: "", aberto: null, escolhas: new Map() };
+const ICONE_OLHO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+  'stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+const ICONE_COPIAR = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+  'stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>';
+const chaveQuadro = (iso, t) => `${iso}|${t.de}>${t.para}`;
+
+async function carregarCadastroTransf() {
+  const r = await servidor(`config_noctus?select=valor&chave=eq.${CHAVE_CADASTRO}`, { cache: "no-store" });
+  const c = (await r.json())?.[0]?.valor;
+  if (!cadastroValido(c)) throw new Error("cadastro de transferências ausente ou incompleto");
+  quadro.cadastro = c; quadro.erro = "";
+}
+
+/** Campo do quadro com botão de copiar. valor "" → traço, sem copiar. */
+function campoQuadro(rotulo, valor, origem = "", classe = "") {
+  return `<div class="quadro-campo ${classe}"><dt>${esc(rotulo)}</dt><dd${origem ? ` title="Planilha: ${esc(origem)}"` : ""}><span>${esc(valor || "—")}</span>` +
+    (valor ? `<button type="button" class="quadro-copiar" data-copiar="${esc(valor)}" aria-label="Copiar ${esc(rotulo)}" title="Copiar">${ICONE_COPIAR}</button>` : "") + `</dd></div>`;
+}
+function htmlQuadro(t, chave) {
+  const abre = `<div class="quadro" id="quadro-lanc" role="region" aria-label="Dados para lançamento: ${esc(NOMES[t.de])} para ${esc(NOMES[t.para])}">`;
+  if (!quadro.cadastro) return `${abre}<p class="quadro-aviso">${esc(quadro.erro || "Carregando os dados do lançamento…")}</p></div>`;
+  const q = montarQuadro(quadro.cadastro, t.de, t.para, quadro.escolhas.get(chave));
+  if (!q) return `${abre}<p class="quadro-aviso">A planilha não tem conta ou histórico para ${esc(NOMES[t.de])} → ${esc(NOMES[t.para])}. Consulte antes de lançar.</p></div>`;
+  const historico = q.historicos.length > 1
+    ? `<div class="quadro-campo quadro-largo"><dt><label for="quadro-historico">Histórico (escolha o banco)</label></dt><dd><select id="quadro-historico" data-escolha="opcao">${q.historicos.map((h, i) =>
+        `<option value="${i}"${i === q.indice ? " selected" : ""}>${esc(h)}</option>`).join("")}</select>` +
+      `<button type="button" class="quadro-copiar" data-copiar="${esc(q.primeiro.historico)}" aria-label="Copiar Histórico" title="Copiar">${ICONE_COPIAR}</button></dd></div>`
+    : campoQuadro("Histórico", q.primeiro.historico, "", "quadro-largo");
+  const p = q.primeiro, s = q.segundo;
+  return `${abre}<section><h4>Primeiro lançamento</h4><dl>` +
+    campoQuadro("Conta Interempresa", p.conta, p.origem) + campoQuadro("Valor", reais(t.valor)) + historico +
+    `<div class="quadro-campo"><dt><label for="quadro-competente">Competente</label></dt><dd><select id="quadro-competente" data-escolha="competente"><option value="">Selecione</option>${quadro.cadastro.competentes.map((c) =>
+      `<option value="${esc(c.codigo)}"${c.codigo === p.competente ? " selected" : ""}>${esc(c.nome)} (${esc(c.codigo)})</option>`).join("")}</select></dd></div>` +
+    campoQuadro("Código do competente", p.competente) + campoQuadro("Poder", p.poder) + `</dl></section>` +
+    `<section><h4>Segundo lançamento</h4><dl>` + campoQuadro("2ª Conta Interempresa", s.conta, s.origem) +
+    campoQuadro("Competente", s.competente) + campoQuadro("Poder", s.poder) + campoQuadro("Título da RLC", s.titulo, "", "quadro-largo") + `</dl></section></div>`;
+}
+
+async function copiarDoQuadro(b) {
+  try {
+    await navigator.clipboard.writeText(b.dataset.copiar);
+    b.classList.add("copiado"); b.title = "Copiado";
+    setTimeout(() => { b.classList.remove("copiado"); b.title = "Copiar"; }, 1500);
+  } catch {   // navegador sem permissão de copiar: deixa o texto selecionado para o Ctrl+C
+    const alvo = b.parentElement.querySelector("span");
+    if (alvo) getSelection()?.selectAllChildren(alvo);
+  }
+}
+/** Cliques e escolhas do quadro. Redesenha a aba e devolve o foco ao controle usado. */
+function ligarQuadro() {
+  const aba = $("aba-transf");
+  const redesenhar = (foco) => { desenharTransf(); aba.querySelector(foco)?.focus({ preventScroll: true }); };
+  aba.addEventListener("click", (ev) => {
+    const copiar = ev.target.closest(".quadro-copiar");
+    if (copiar) { copiarDoQuadro(copiar); return; }
+    const olho = ev.target.closest(".transf-olho");
+    if (!olho) return;
+    const chave = olho.dataset.chave;
+    quadro.aberto = quadro.aberto === chave ? null : chave;
+    redesenhar(`.transf-olho[data-chave="${chave}"]`);
+    if (quadro.aberto && !quadro.cadastro && quadro.erro) {   // falhou ao abrir a página: tenta de novo
+      quadro.erro = ""; desenharTransf(); iniciarQuadro();
+    }
+  });
+  aba.addEventListener("change", (ev) => {
+    const campo = ev.target.dataset?.escolha;
+    if (!campo || !quadro.aberto) return;
+    const valor = campo === "opcao" ? Number(ev.target.value) : ev.target.value;
+    quadro.escolhas.set(quadro.aberto, { ...quadro.escolhas.get(quadro.aberto), [campo]: valor });
+    redesenhar(`#${ev.target.id}`);
+  });
+  aba.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape" || !quadro.aberto || !ev.target.closest(".transf-item")) return;
+    const chave = quadro.aberto; quadro.aberto = null;
+    redesenhar(`.transf-olho[data-chave="${chave}"]`);
+  });
+}
+function iniciarQuadro() {
+  return carregarCadastroTransf().catch((e) => {
+    quadro.erro = msgErro(e, "Não consegui carregar os dados do lançamento", "Feche e abra o quadro para tentar de novo.");
+  }).then(() => { if (quadro.aberto) desenharTransf(); });
+}
+
 /** Saídas do fluxo × saldos do dia → transferências a programar. Só lê o que as outras duas abas já têm. */
 function desenharTransf() {
   if (!$("aba-transf") || estado.aba !== "transf") return;   // defensivo: na publicação o JS vai ao ar antes do HTML
@@ -557,9 +644,11 @@ function desenharTransf() {
     return partes.join(" ");
   };
   const lista = r.transferencias.length
-    ? `<ol class="transf-lista">${r.transferencias.map((t) => `<li class="transf-item"><span class="transf-n">${t.n}</span>` +
+    ? `<ol class="transf-lista">${r.transferencias.map((t) => { const chave = chaveQuadro(reg.iso, t), aberto = quadro.aberto === chave; return `<li class="transf-item"><span class="transf-n">${t.n}</span>` +
         `<span class="transf-rota"><b>${nome(t.de)}</b><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="para"><path d="M4 12h15M13 6l6 6-6 6"/></svg><b>${nome(t.para)}</b></span>` +
-        `<span class="transf-valor">R$ ${reais(t.valor)}</span><span class="transf-motivo">${motivo(t)}</span></li>`).join("")}</ol>`
+        `<span class="transf-valor">R$ ${reais(t.valor)}</span>` +
+        `<button type="button" class="transf-olho" data-chave="${esc(chave)}" aria-expanded="${aberto}"${aberto ? ' aria-controls="quadro-lanc"' : ""} title="${aberto ? "Fechar" : "Ver"} dados do lançamento" aria-label="Dados do lançamento: ${nome(t.de)} para ${nome(t.para)}">${ICONE_OLHO}</button>` +
+        `<span class="transf-motivo">${motivo(t)}</span>${aberto ? htmlQuadro(t, chave) : ""}</li>`; }).join("")}</ol>`
     : `<p class="transf-vazio">${r.semSaldo.length ? "Preencha os saldos do dia para ver as transferências." : descobertas.length ? "Nenhuma transferência possível com os saldos informados." : "Os saldos cobrem as saídas do dia. Nada a transferir."}</p>`;
 
   const v = (c, classe = "") => `<td class="${classe}${c != null && c < 0 ? " neg" : ""}">${c == null ? "—" : c === 0 ? "-" : reais(c)}</td>`;
@@ -1381,6 +1470,7 @@ function ligarTela() {
     });
     if ($("aba-transf")) {
       ligar("aba-btn-transf", () => trocarAba("transf"));
+      ligarQuadro();
       ligar("transf-ant", () => { estado.inicioDatas = Math.max(0, estado.inicioDatas - visiveis()); desenharFaixaDatas("transf"); });
       ligar("transf-prox", () => { estado.inicioDatas += visiveis(); desenharFaixaDatas("transf"); });
       $("transf-datas").addEventListener("click", (ev) => {
@@ -1486,6 +1576,7 @@ async function iniciar() {
   try {
     await carregarCadastros(servidor);
     preencherContasSaldo(contasDoSaldo());
+    iniciarQuadro();   // não segura a tela: se falhar, só o quadro de lançamento avisa
   } catch (e) {
     $("upload-msg").innerHTML = alerta("erro", esc(msgErro(e, "Não consegui carregar os cadastros da empresa. Recarregue a página")));
     return;
