@@ -30,6 +30,10 @@
  * "Fluxo de Transferência" (24/12/2026, pedido do Rocha): cruza as saídas do fluxo com os saldos do dia e mostra as transferências
  * entre empresas a programar (transferencias.js). É só leitura: nada é gravado e nenhum pagamento é feito por aqui.
  *
+ * Por conta bancária (31/12/2026, pedido do Rocha): o clique no valor de uma empresa (ou no total) abre a composição por banco e conta,
+ * tirada do relatório de débito (contas-fluxo.js). O mesmo detalhe alimenta o Saldo do Dia (como cada conta fecha) e o Fluxo de
+ * Transferência, que passou a decidir conta a conta e não pelo saldo total da empresa.
+ *
  * Diferença da tabela resumo (09/11/2026): NA TELA, a linha Diferença (e o total do topo) mostra o que AINDA FALTA justificar de
  * cada empresa (diferença − lançamentos da empresa); justificado por completo vira "-" verde. O Excel exportado NÃO muda: continua
  * trazendo a diferença original Fluxo − Relatório (exportarResumo usa montarResumo, sem o desconto dos lançamentos).
@@ -42,8 +46,9 @@ import { CATEGORIAS, NOME_CATEGORIA, contasDaEmpresa, validarLancamento, somarPo
 import { LINHAS_SALDO, IDS_SALDO, preencherContasSaldo, lerSaldo, formatarSaldo, somarSaldos, linhaCasaComBusca } from "./saldo.js";
 import { carregarCadastros, contasDoSaldo } from "../conferencia/cadastros.js";
 import { situacaoModulo, telaSemModulo } from "../modulos.js";
-import { planejar, montarPosicoes, CONVERSA, NOMES, ORDEM } from "./transferencias.js";
-import { CHAVE_CADASTRO, cadastroValido, montarQuadro } from "./quadro-lancamento.js";
+import { planejar, montarPosicoes, empresasPorCodigo, codigoDaLinha, CONVERSA, NOMES, ORDEM } from "./transferencias.js";
+import { comporEmpresa, movimentosDoGrupo, movimentoPorLinha, temContas } from "./contas-fluxo.js";
+import { CHAVE_CADASTRO, cadastroValido, montarQuadro, montarQuadroInterno } from "./quadro-lancamento.js";
 
 const SB_URL = "https://wyyqjlwzphlhnplmirlg.supabase.co";
 const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind5eXFqbHd6cGhsaG5wbG1pcmxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMTU0MDcsImV4cCI6MjA5OTc5MTQwN30.8TEY_BZAm7P9vwuU0Eh5jzw6rgzcPOpTXk_gBU5FQJc";
@@ -436,7 +441,23 @@ function htmlLinhaSaldo(l, iso) {
     `<label class="saldo-campo"><span>R$</span><input type="text" class="saldo-input${v != null && v < 0 ? " neg" : ""}" inputmode="decimal" autocomplete="off" ` +
     `placeholder="—" data-linha="${l.id}" data-iso="${esc(iso)}" value="${esc(formatarSaldo(v))}" aria-label="${esc(rot)}"${estado.saldoFalha ? " disabled" : ""}></label>` +
     `<span class="saldo-ponto${estado.saldoGravando.has(k) ? " gravando" : v != null ? " on" : ""}" ` +
-    `title="${estado.saldoGravando.has(k) ? "Salvando…" : v != null ? "Preenchido" : "Falta preencher"}"></span></div>`;
+    `title="${estado.saldoGravando.has(k) ? "Salvando…" : v != null ? "Preenchido" : "Falta preencher"}"></span>` +
+    `<span class="saldo-dia">${htmlDiaDaConta(iso, l.id)}</span></div>`;
+}
+
+/** Saídas e entradas de cada conta na data (centavos), do relatório de débito e dos lançamentos. */
+function movimentoDaData(iso) {
+  const reg = estado.datas.get(iso);
+  return reg ? movimentoPorLinha(empresasPorCodigo(reg.empresas).empresas, estado.debitos.get(iso) || null, estado.lancFalha ? [] : lancamentosDaData(iso)) : null;
+}
+let movimentoSaldo = null;   // movimento da data aberta: refeito a cada desenho da aba
+/** "Saídas 10,00 · Entradas 5,00 · Fecha com 3,00" embaixo da conta. Sem o detalhe por conta, não mostra nada. */
+function htmlDiaDaConta(iso, id) {
+  const m = movimentoSaldo?.detalhado && movimentoSaldo.linhas.get(id);
+  if (!m || (!m.saida && !m.entrada)) return "";
+  const v = saldoDe(iso, id), fecha = v == null ? null : Math.round(v * 100) + m.entrada - m.saida;
+  return [m.saida ? `Saídas ${reais(m.saida)}${m.semConta ? ` (${reais(m.semConta)} sem conta no relatório)` : ""}` : "", m.entrada ? `Entradas do grupo ${reais(m.entrada)}` : "",
+    fecha == null ? "Informe o saldo" : `Fecha com <b class="${fecha < 0 ? "neg" : ""}">${reais(fecha)}</b>`].filter(Boolean).join(" · ");
 }
 
 /** Atualiza só o ponto e a cor do campo de uma linha (sem refazer a lista: não tira o foco de quem está digitando). */
@@ -449,6 +470,7 @@ function atualizarLinhaSaldo(iso, id) {
   ponto.className = `saldo-ponto${gravando ? " gravando" : v != null ? " on" : ""}`;
   ponto.title = gravando ? "Salvando…" : v != null ? "Preenchido" : "Falta preencher";
   item.querySelector(".saldo-input").classList.toggle("neg", v != null && v < 0);
+  item.querySelector(".saldo-dia").innerHTML = htmlDiaDaConta(iso, id);
 }
 
 function atualizarResumoSaldo(iso) {
@@ -495,6 +517,8 @@ function desenharSaldo() {
   $("saldo-titulo").textContent = `Saldo em ${rotuloIso(iso)}`;
   $("saldo-info").textContent = `Fluxo importado neste dia: ${plural((reg.empresas || []).length, "empresa", "empresas")}. ` +
     `Aqui aparecem sempre as ${new Set(LINHAS_SALDO.map((l) => l.empresa)).size} empresas e as ${LINHAS_SALDO.length} contas da planilha de referência.`;
+  movimentoSaldo = movimentoDaData(iso);
+  if (!movimentoSaldo.detalhado) $("saldo-info").textContent += " Com o relatório de débito do dia importado, cada conta mostra também as saídas, as entradas do grupo e como fecha.";
   desenharFaixaDatas("saldo");
   atualizarResumoSaldo(iso);
   desenharListaSaldo(iso);
@@ -514,6 +538,8 @@ const ICONE_OLHO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" 
   'stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
 const ICONE_COPIAR = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
   'stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>';
+/** "MOMENTUM Itaú 12345-6" */
+const nomeDaConta = (id) => { const l = linhaSaldo(id); return [NOMES[codigoDaLinha(id)], l.banco, l.conta].filter(Boolean).join(" "); };
 const chaveQuadro = (iso, t) => `${iso}|${t.de}>${t.para}`;
 
 async function carregarCadastroTransf() {
@@ -529,10 +555,20 @@ function campoQuadro(rotulo, valor, origem = "", classe = "") {
     (valor ? `<button type="button" class="quadro-copiar" data-copiar="${esc(valor)}" aria-label="Copiar ${esc(rotulo)}" title="Copiar">${ICONE_COPIAR}</button>` : "") + `</dd></div>`;
 }
 function htmlQuadro(t, chave) {
-  const abre = `<div class="quadro" id="quadro-lanc" role="region" aria-label="Dados para lançamento: ${esc(NOMES[t.de])} para ${esc(NOMES[t.para])}">`;
+  const abre = `<div class="quadro" id="quadro-lanc" role="region" aria-label="Dados para lançamento: ${esc(nomeDaConta(t.de))} para ${esc(nomeDaConta(t.para))}">`;
   if (!quadro.cadastro) return `${abre}<p class="quadro-aviso">${esc(quadro.erro || "Carregando os dados do lançamento…")}</p></div>`;
-  const q = montarQuadro(quadro.cadastro, t.de, t.para, quadro.escolhas.get(chave));
-  if (!q) return `${abre}<p class="quadro-aviso">A planilha não tem conta ou histórico para ${esc(NOMES[t.de])} → ${esc(NOMES[t.para])}. Consulte antes de lançar.</p></div>`;
+  const semDados = `${abre}<p class="quadro-aviso">A planilha não tem conta ou histórico para ${esc(nomeDaConta(t.de))} → ${esc(nomeDaConta(t.para))}. Consulte antes de lançar.</p></div>`;
+  const escolha = quadro.escolhas.get(chave);
+  const campoCompetente = (codigo) => `<div class="quadro-campo"><dt><label for="quadro-competente">Competente</label></dt><dd><select id="quadro-competente" data-escolha="competente"><option value="">Selecione</option>${quadro.cadastro.competentes.map((c) =>
+      `<option value="${esc(c.codigo)}"${c.codigo === codigo ? " selected" : ""}>${esc(c.nome)} (${esc(c.codigo)})</option>`).join("")}</select></dd></div>` + campoQuadro("Código do competente", codigo);
+  if (t.interna) {   // 31/12/2026: entre contas da mesma empresa não há conta interempresa
+    const i = montarQuadroInterno(quadro.cadastro, t.de, t.para, escolha);
+    return !i ? semDados : `${abre}<section class="quadro-unico"><h4>Entre contas da ${esc(NOMES[codigoDaLinha(t.de)])}</h4><dl>` +
+      campoQuadro("Conta banco de origem", i.origem) + campoQuadro("Conta banco de destino", i.destino) + campoQuadro("Histórico", i.historico, "", "quadro-largo") +
+      campoQuadro("Valor", reais(t.valor)) + campoQuadro("Poder", i.poder) + campoCompetente(i.competente) + campoQuadro("Título da RLC", i.titulo, "", "quadro-largo") + `</dl></section></div>`;
+  }
+  const q = montarQuadro(quadro.cadastro, codigoDaLinha(t.de), codigoDaLinha(t.para), escolha, { de: linhaSaldo(t.de).banco, para: linhaSaldo(t.para).banco });
+  if (!q) return semDados;
   const historico = q.historicos.length > 1
     ? `<div class="quadro-campo quadro-largo"><dt><label for="quadro-historico">Histórico (escolha o banco)</label></dt><dd><select id="quadro-historico" data-escolha="opcao">${q.historicos.map((h, i) =>
         `<option value="${i}"${i === q.indice ? " selected" : ""}>${esc(h)}</option>`).join("")}</select>` +
@@ -541,9 +577,7 @@ function htmlQuadro(t, chave) {
   const p = q.primeiro, s = q.segundo;
   return `${abre}<section><h4>Primeiro lançamento</h4><dl>` +
     campoQuadro("Conta Interempresa", p.conta, p.origem) + campoQuadro("Valor", reais(t.valor)) + historico +
-    `<div class="quadro-campo"><dt><label for="quadro-competente">Competente</label></dt><dd><select id="quadro-competente" data-escolha="competente"><option value="">Selecione</option>${quadro.cadastro.competentes.map((c) =>
-      `<option value="${esc(c.codigo)}"${c.codigo === p.competente ? " selected" : ""}>${esc(c.nome)} (${esc(c.codigo)})</option>`).join("")}</select></dd></div>` +
-    campoQuadro("Código do competente", p.competente) + campoQuadro("Poder", p.poder) + `</dl></section>` +
+    campoCompetente(p.competente) + campoQuadro("Poder", p.poder) + `</dl></section>` +
     `<section><h4>Segundo lançamento</h4><dl>` + campoQuadro("2ª Conta Interempresa", s.conta, s.origem) +
     campoQuadro("Competente", s.competente) + campoQuadro("Poder", s.poder) + campoQuadro("Título da RLC", s.titulo, "", "quadro-largo") + `</dl></section></div>`;
 }
@@ -608,59 +642,70 @@ function desenharTransf() {
       : "Importe o relatório de fluxo de caixa para abrir um dia."}</p>`;
     return;
   }
-  const { posicoes, desconhecidas } = montarPosicoes(reg.empresas, (id) => saldoDe(reg.iso, id));
+  const deb = estado.debitos.get(reg.iso) || null;
+  const { posicoes, desconhecidas, detalhado, reservas, foraDaAba } = montarPosicoes(reg.empresas, (id) => saldoDe(reg.iso, id), deb,
+    estado.lancFalha ? [] : lancamentosDaData(reg.iso));
   const r = planejar(posicoes);
   const descobertas = r.posicoes.filter((p) => p.situacao === "falta");
   por("transf-titulo", `Transferências em ${rotuloIso(reg.iso)}`);
   por("transf-total", `R$ ${reais(r.total)}`);
   por("transf-contagem", r.transferencias.length ? plural(r.transferencias.length, "transferência", "transferências") : "Nenhuma transferência");
   const hora = reg.atualizado_em ? new Date(reg.atualizado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " às") : "";
-  por("transf-info", "Valores para cada empresa fechar o dia entre R$ 1.000 e R$ 2.000." + (hora ? ` Fluxo importado em ${hora}.` : ""));
+  por("transf-info", "Valores para cada conta fechar o dia entre R$ 1.000 e R$ 2.000." + (hora ? ` Fluxo importado em ${hora}.` : ""));
 
   const avisos = [];
   const aviso = (tipo, html) => avisos.push(`<div class="alerta ${tipo}" role="status"><span class="alerta__texto">${html}</span></div>`);
+  if (!detalhado) {
+    aviso("", `<b>Sem a divisão por conta.</b> ${deb ? "O relatório de débito deste dia foi importado antes desta função" : "Falta o relatório de débito deste dia"}, ` +
+      `então as saídas foram todas para a conta principal de cada empresa. ${deb ? "Importe-o de novo" : "Importe-o"} em Fluxo de Caixa antes de programar.`);
+  } else if (reservas.length) {
+    aviso("", `Parte do fluxo não tem conta no relatório de débito e foi considerada na conta principal: ${reservas.map((x) => `${esc(NOMES[x.codigo])} R$ ${reais(x.valor)}`).join(", ")}.`);
+  }
+  if (foraDaAba.length) aviso("erro", `Débito em conta que não está no Saldo do Dia, fora deste cálculo: ${foraDaAba.map((x) =>
+    `${esc([NOMES[x.codigo], x.banco, x.conta].filter(Boolean).join(" "))} (R$ ${reais(x.valor)})`).join(", ")}.`);
   if (r.semSaldo.length) {
     aviso("", `<b>Relação incompleta.</b> Falta informar o saldo de ${esc(listaE(r.semSaldo))}. ` +
       `<button type="button" class="transf-ir-saldo">Preencher saldos</button>`);
   }
   if (descobertas.length) {
-    aviso("erro", `<b>Sem cobertura:</b> ${descobertas.map((p) => `${esc(p.nome)} (faltam R$ ${reais(p.falta)})`).join(", ")}. ` +
-      "As empresas que conversam com ela, com saldo informado, não têm sobra suficiente.");
+    aviso("erro", `<b>Sem cobertura:</b> ${descobertas.map((p) => `${esc(nomeDaConta(p.id))} (faltam R$ ${reais(p.falta)})`).join(", ")}. ` +
+      "As contas que podem enviar para ela, com saldo informado, não têm sobra suficiente.");
   }
   if (desconhecidas.length) aviso("erro", `Fora da conta, por não estar na tabela de empresas: ${esc(listaE(desconhecidas))}.`);
   $("transf-msg").innerHTML = avisos.join("");
 
   const nome = (c) => esc(NOMES[c]);
-  const posDe = new Map(r.posicoes.map((p) => [p.codigo, p]));
+  const curto = (id) => `${NOMES[codigoDaLinha(id)]} ${linhaSaldo(id).banco}`;
+  const lado = (id) => `<span class="transf-lado"><b>${nome(codigoDaLinha(id))}</b><small>${esc([linhaSaldo(id).banco, linhaSaldo(id).conta].filter(Boolean).join(" "))}</small></span>`;
+  const posDe = new Map(r.posicoes.map((p) => [p.id, p]));
   const motivo = (t) => {
     const p = posDe.get(t.para), partes = [];
     if (p && p.antes != null && p.recebe && p.situacao !== "repassa") {
-      partes.push(`${nome(t.para)}: saldo ${reais(p.saldo)}, saídas ${reais(p.saida)}, fecha com <b>${reais(p.final)}</b>`);
+      partes.push(`${esc(curto(t.para))}: saldo ${reais(p.saldo)}${p.entrada ? `, entradas ${reais(p.entrada)}` : ""}, saídas ${reais(p.saida)}, fecha com <b>${reais(p.final)}</b>`);
     } else {
-      const destinos = r.transferencias.filter((o) => o.de === t.para).map((o) => NOMES[o.para]);
-      partes.push(`${nome(t.para)} repassa para ${esc(listaE(destinos))}` + (p && p.final != null ? ` e fecha com <b>${reais(p.final)}</b>` : ""));
+      const destinos = r.transferencias.filter((o) => o.de === t.para).map((o) => curto(o.para));
+      partes.push(`${esc(curto(t.para))} repassa para ${esc(listaE(destinos))}` + (p && p.final != null ? ` e fecha com <b>${reais(p.final)}</b>` : ""));
     }
     if (t.repasse) partes.push(`<span class="transf-depois">Programe depois da ${esc(listaE(t.depoisDe.map(String)))}</span>`);
     return partes.join(" ");
   };
   const lista = r.transferencias.length
     ? `<ol class="transf-lista">${r.transferencias.map((t) => { const chave = chaveQuadro(reg.iso, t), aberto = quadro.aberto === chave; return `<li class="transf-item"><span class="transf-n">${t.n}</span>` +
-        `<span class="transf-rota"><b>${nome(t.de)}</b><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="para"><path d="M4 12h15M13 6l6 6-6 6"/></svg><b>${nome(t.para)}</b></span>` +
+        `<span class="transf-rota">${lado(t.de)}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="para"><path d="M4 12h15M13 6l6 6-6 6"/></svg>${lado(t.para)}${t.interna ? '<span class="transf-selo neutra">Mesma empresa</span>' : ""}</span>` +
         `<span class="transf-valor">R$ ${reais(t.valor)}</span>` +
-        `<button type="button" class="transf-olho" data-chave="${esc(chave)}" aria-expanded="${aberto}"${aberto ? ' aria-controls="quadro-lanc"' : ""} title="${aberto ? "Fechar" : "Ver"} dados do lançamento" aria-label="Dados do lançamento: ${nome(t.de)} para ${nome(t.para)}">${ICONE_OLHO}</button>` +
+        `<button type="button" class="transf-olho" data-chave="${esc(chave)}" aria-expanded="${aberto}"${aberto ? ' aria-controls="quadro-lanc"' : ""} title="${aberto ? "Fechar" : "Ver"} dados do lançamento" aria-label="Dados do lançamento: ${esc(nomeDaConta(t.de))} para ${esc(nomeDaConta(t.para))}">${ICONE_OLHO}</button>` +
         `<span class="transf-motivo">${motivo(t)}</span>${aberto ? htmlQuadro(t, chave) : ""}</li>`; }).join("")}</ol>`
     : `<p class="transf-vazio">${r.semSaldo.length ? "Preencha os saldos do dia para ver as transferências." : descobertas.length ? "Nenhuma transferência possível com os saldos informados." : "Os saldos cobrem as saídas do dia. Nada a transferir."}</p>`;
 
   const v = (c, classe = "") => `<td class="${classe}${c != null && c < 0 ? " neg" : ""}">${c == null ? "—" : c === 0 ? "-" : reais(c)}</td>`;
   const linhas = r.posicoes.map((p) => {
     const [texto, cor] = SITUACAO_TRANSF[p.situacao];
-    const contas = p.contas > 1 ? `<span class="transf-contas" title="${esc(p.detalhe.map((d) => `${d.banco} ${d.conta}: ${reais(d.valor)}`).join("\n") || "Nenhum saldo informado")}">${p.preenchidas} de ${p.contas} contas</span>` : "";
-    return `<tr><th scope="row">${esc(p.nome)}${contas}</th>${v(p.saldo)}${v(p.saida)}${v(p.antes)}${v(p.recebe, "pos")}${v(p.envia)}` +
+    return `<tr><th scope="row">${esc(p.nome)}<span class="transf-contas">${esc([p.banco, p.conta].filter(Boolean).join(" "))}</span></th>${v(p.saldo)}${v(p.entrada)}${v(p.saida)}${v(p.antes)}${v(p.recebe, "pos")}${v(p.envia)}` +
       `${v(p.final, "forte")}<td><span class="transf-selo ${cor}">${texto}</span></td></tr>`;
   }).join("");
   $("transf-corpo").innerHTML = `<h3 class="transf-sub">A programar, nesta ordem</h3>${lista}` +
-    `<h3 class="transf-sub">Posição por empresa</h3><div class="transf-rolagem" tabindex="0" role="region" aria-label="Posição por empresa"><table class="transf-tabela">` +
-    `<thead><tr><th scope="col">Empresa</th><th scope="col">Saldo</th><th scope="col">Saídas</th><th scope="col">Sem transferir</th><th scope="col">Recebe</th><th scope="col">Envia</th><th scope="col">Fecha o dia</th><th scope="col">Situação</th></tr></thead>` +
+    `<h3 class="transf-sub">Posição por conta</h3><div class="transf-rolagem" tabindex="0" role="region" aria-label="Posição por conta"><table class="transf-tabela">` +
+    `<thead><tr><th scope="col">Conta</th><th scope="col">Saldo</th><th scope="col">Entradas</th><th scope="col">Saídas</th><th scope="col">Sem transferir</th><th scope="col">Recebe</th><th scope="col">Envia</th><th scope="col">Fecha o dia</th><th scope="col">Situação</th></tr></thead>` +
     `<tbody>${linhas}</tbody></table></div>` +
     `<details class="transf-conversa"><summary>Quem pode transferir para quem</summary><dl>${ORDEM.map((c) =>
       `<div><dt>${nome(c)}</dt><dd>${CONVERSA[c].map(nome).join(", ")}</dd></div>`).join("")}</dl></details>`;
@@ -886,17 +931,80 @@ function desenhar() {
   // defensivo: na publicação o JS vai ao ar antes do HTML que tem esses campos
   const por = (id, texto) => { const el = $(id); if (el) el.textContent = texto; };
   por("tabela-titulo", `Saídas em ${rotuloIso(reg.iso)}`);
-  por("tabela-total", `R$ ${moeda(total)}`);
+  $("tabela-total").innerHTML = empresas.length
+    ? `<button type="button" class="ver-contas" data-empresa="" aria-haspopup="dialog" title="Ver todas as empresas por banco e conta" aria-label="Total: R$ ${esc(moeda(total))}. Ver todas as empresas por banco e conta">R$ ${esc(moeda(total))}</button>`
+    : `R$ ${esc(moeda(total))}`;
   por("tabela-qtd", empresas.length ? plural(empresas.length, "empresa", "empresas") : "Nenhuma empresa");
   $("tabela-aviso").innerHTML = reg.naoSalvo
     ? alerta("erro", "Esta data ainda não foi salva no servidor. Importe o relatório de novo quando a comunicação voltar.")
     : "";
   $("tabela-corpo").innerHTML = empresas.length
-    ? empresas.map((e) => `<tr><td>${esc(e.empresa)}</td><td class="saidas">${esc(moeda(e.saidas))}</td></tr>`).join("")
+    ? empresas.map((e) => `<tr><td>${esc(e.empresa)}</td><td class="saidas"><button type="button" class="ver-contas" data-empresa="${esc(e.empresa)}" aria-haspopup="dialog" title="Ver por banco e conta" aria-label="${esc(e.empresa)}: R$ ${esc(moeda(e.saidas))}. Ver por banco e conta">${esc(moeda(e.saidas))}</button></td></tr>`).join("")
     : `<tr><td colspan="2" class="vazio">Nenhuma empresa com saída em ${esc(rotuloIso(reg.iso))}.</td></tr>`;
   // as medidas da tabela resumo só valem com a aba Fluxo de Caixa visível; ao voltar para ela, trocarAba() redesenha
   if (estado.aba === "fluxo") desenharResumo(reg);
   desenharSaldo(); desenharTransf();
+}
+
+/* ------------------------------------------------------------ composição por conta (31/12/2026) */
+const htmlConta = (c) => (c.conta ? `${esc(c.banco)} — <span class="comp-conta">Conta ${esc(c.conta)}</span>` : esc(c.banco));
+const codigoFluxo = (e) => empresasPorCodigo([e]).empresas[0]?.codigo ?? null;
+
+/** Linhas da composição de uma empresa: contas, depois o que o relatório de débito não localizou, e o total. */
+function htmlComposicao(codigo, comp) {
+  const linha = (rotulo, valor, classe = "", nota = "") => `<tr class="${classe}"><td>${rotulo}${nota ? `<span class="comp-nota">${nota}</span>` : ""}</td><td class="saidas">${esc(moeda(valor))}</td></tr>`;
+  const notas = { semConta: "Está no fluxo, mas não no relatório de débito nem nos lançamentos.",
+                  "semConta-": "Já está no relatório de débito, mas não no fluxo importado.", desconsiderados: "Lançamento sem conta.", numerarios: "Lançamento sem conta.", compromissos: "Lançamento sem conta." };
+  return comp.contas.map((c) => linha(htmlConta(c), c.valor, "",
+      c.codigo != null && c.codigo !== codigo && NOMES[c.codigo] ? `Conta da ${esc(NOMES[c.codigo])}` : "")).join("") +
+    comp.outros.map((o) => linha(esc(o.nome), o.valor, "comp-outros", notas[o.id === "semConta" && o.valor < 0 ? "semConta-" : o.id])).join("") +
+    linha("Total", comp.total, "comp-total");
+}
+function htmlMovimentos(codigo, movs) {
+  if (!movs.length) return "";
+  const lado = (x) => `${x.codigo !== codigo && NOMES[x.codigo] ? `${NOMES[x.codigo]} ` : ""}${x.banco} ${x.conta}`;
+  const grupos = [["Entre contas da própria empresa", (m) => m.mesmaEmpresa], ["Saídas para outras empresas", (m) => !m.mesmaEmpresa && !m.entrada],
+                  ["Entradas de outras empresas", (m) => m.entrada]];
+  return `<h3 class="comp-sub">Movimento entre contas do grupo</h3><p class="comp-info">Já está no relatório de débito. As saídas fazem parte do total acima; as entradas, não.</p>` +
+    grupos.map(([titulo, filtro]) => {
+      const xs = movs.filter(filtro);
+      return xs.length ? `<table class="comp-tabela"><thead><tr><th scope="col">${titulo}</th><th scope="col" class="saidas">Valor (R$)</th></tr></thead><tbody>${xs.map((m) =>
+        `<tr><td>${esc(lado(m.de))} → ${esc(lado(m.para))}<span class="comp-nota">${m.tipo === "transferencia" ? "Transferência" : "Pagamento"}${m.qtd > 1 ? ` · ${m.qtd} solicitações` : ""}</span></td>` +
+        `<td class="saidas">${esc(moeda(m.valor))}</td></tr>`).join("")}</tbody></table>` : "";
+    }).join("");
+}
+/** Abre o quadro da empresa clicada ("" = todas, uma tabela por empresa). */
+function abrirComposicao(empresa) {
+  const reg = estado.atual && estado.datas.get(estado.atual), dlg = $("comp-dialogo");
+  if (!reg || !dlg) return;
+  const data = rotuloIso(reg.iso), deb = estado.debitos.get(reg.iso) || null;
+  const todas = reg.empresas || [], alvo = empresa ? todas.filter((e) => e.empresa === empresa) : todas;
+  const vistos = new Set(), blocos = [];
+  for (const e of alvo) {
+    const codigo = codigoFluxo(e);
+    if (codigo && vistos.has(codigo)) continue;
+    vistos.add(codigo);
+    // mesma empresa em duas colunas do fluxo (unidades): o débito não separa unidade, então a composição é da empresa inteira
+    const irmas = codigo ? todas.filter((x) => codigoFluxo(x) === codigo) : [e];
+    const nome = irmas.length > 1 ? `${NOMES[codigo]} (todas as unidades)` : e.empresa;
+    blocos.push({ codigo, nome, comp: comporEmpresa(codigo, irmas.reduce((s, x) => s + Number(x.saidas || 0), 0), deb, estado.lancFalha ? [] : lancamentosDaData(reg.iso)) });
+  }
+  const um = !!empresa && blocos.length === 1;
+  $("comp-titulo").textContent = um ? blocos[0].nome : "Todas as empresas";
+  $("comp-data").textContent = `Saídas em ${data}, por banco e conta`;
+  let html = "";
+  if (!deb) html += `<p class="comp-aviso">Importe o relatório de débito de ${esc(data)}. É ele que informa de qual conta sai cada valor; o fluxo de caixa só traz o total da empresa.</p>`;
+  else if (!temContas(deb)) html += `<p class="comp-aviso">O relatório de débito de ${esc(data)} foi importado antes desta função. Importe-o de novo para ver a divisão por conta.</p>`;
+  else {
+    if (estado.lancFalha) html += `<p class="comp-aviso">Os lançamentos não carregaram, então a parte deles aparece como "Sem conta identificada".</p>`;
+    html += blocos.map((b) => (um ? "" : `<h3 class="comp-sub">${esc(b.nome)}</h3>`) +
+      `<table class="comp-tabela"><thead><tr><th scope="col">Banco / Conta</th><th scope="col" class="saidas">Valor (R$)</th></tr></thead><tbody>${htmlComposicao(b.codigo, b.comp)}</tbody></table>`).join("");
+    if (um) html += htmlMovimentos(blocos[0].codigo, movimentosDoGrupo(blocos[0].codigo, deb));
+    else html += `<p class="comp-geral"><span>Total do dia</span><span>${esc(moeda(blocos.reduce((s, b) => s + Math.round(b.comp.total * 100), 0) / 100))}</span></p>`;
+  }
+  $("comp-corpo").innerHTML = html;
+  $("comp-corpo").scrollTop = 0;
+  dlg.showModal();
 }
 
 /** Exportar para Excel: gera o .xlsx da tabela resumo da data aberta (exportar.js) e baixa no navegador. */
@@ -969,7 +1077,7 @@ function desenharResumo(reg, colMinima = 0) {
   else if (deb.naoSalvo) avisos.push(alerta("erro", "O relatório de débito desta data ainda não foi salvo no servidor. Importe de novo quando a comunicação voltar."));
   for (const a of res.avisos) {
     if (a.tipo === "semFluxo") avisos.push(alerta("", `${esc(a.empresa)} tem débito de R$ ${esc(moeda(a.total))} no relatório, sem valor no fluxo de ${esc(rotuloIso(reg.iso))}.`));
-    if (a.tipo === "semConta") avisos.push(alerta("erro", `R$ ${esc(moeda(a.total))} debitados em conta bancária não cadastrada no NOCTUS: não entraram em nenhuma empresa. Confira o relatório.`));
+    if (a.tipo === "semConta") avisos.push(alerta("erro", `R$ ${esc(moeda(a.total))} debitados em conta bancária não cadastrada no NOCTUS${a.contas.length ? ` (${esc(a.contas.map((c) => `${c.banco}, Ag. ${c.agencia}, C/C ${c.conta}`).join("; "))})` : ""}: não entraram em nenhuma empresa. Confira o relatório.`));
     if (a.tipo === "naoConfere") avisos.push(alerta("erro", `${esc(a.empresa)}: o total impresso no relatório (R$ ${esc(moeda(a.total))}) não bate com a soma das solicitações (R$ ${esc(moeda(a.soma))}). Confira o relatório.`));
     if (a.tipo === "semCodigo") avisos.push(alerta("", `${esc(a.empresa)} está no fluxo, mas não tem código de empresa cadastrado: não dá para comparar com o relatório.`));
   }
@@ -1420,6 +1528,14 @@ function ligarTela() {
   ligar("datas-ant", () => { estado.inicioDatas = Math.max(0, estado.inicioDatas - visiveis()); desenharDatasSemMudar(); });
   ligar("datas-prox", () => { estado.inicioDatas += visiveis(); desenharDatasSemMudar(); });
   ligar("btn-exportar", exportarResumo);
+  if ($("comp-dialogo")) {   // composição por conta: o <dialog> já devolve o foco e fecha com Esc
+    $("cartao-tabela").addEventListener("click", (ev) => {
+      const b = ev.target.closest(".ver-contas");
+      if (b) abrirComposicao(b.dataset.empresa);
+    });
+    ligar("comp-fechar", () => $("comp-dialogo").close());
+    $("comp-dialogo").addEventListener("click", (ev) => { if (ev.target === ev.currentTarget) ev.currentTarget.close(); });
+  }
   // Validação (opcional): o botão mostra/oculta a tabela; as caixas gravam no servidor (defensivo: HTML antigo não tem o bloco)
   if ($("btn-validacao")) {
     ligar("btn-validacao", () => {

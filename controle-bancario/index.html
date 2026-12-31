@@ -17,21 +17,22 @@
 <script src="../noctus-erros.js"></script>
 <!-- versão dos arquivos: trocar TODOS os ?v= a cada publicação, senão o navegador mistura versão nova com antiga -->
 <script type="importmap">{"imports":{
-  "./debito.js": "./debito.js?v=20261231-8c430b",
-  "./exportar.js": "./exportar.js?v=20261231-8c430b",
-  "./lancamentos.js": "./lancamentos.js?v=20261231-8c430b",
-  "./planilha.js": "./planilha.js?v=20261231-8c430b",
-  "./quadro-lancamento.js": "./quadro-lancamento.js?v=20261231-8c430b",
-  "./saldo.js": "./saldo.js?v=20261231-8c430b",
-  "./transferencias.js": "./transferencias.js?v=20261231-8c430b",
-  "../modulos.js": "../modulos.js?v=20261231-8c430b",
-  "../conferencia/cadastros.js": "../conferencia/cadastros.js?v=20261231-8c430b",
-  "../conferencia/contas.js": "../conferencia/contas.js?v=20261231-8c430b",
-  "../conferencia/poderes.js": "../conferencia/poderes.js?v=20261231-8c430b",
-  "../conferencia/grupoEconomico.js": "../conferencia/grupoEconomico.js?v=20261231-8c430b",
-  "../conferencia/parser.js": "../conferencia/parser.js?v=20261231-8c430b"
+  "./contas-fluxo.js": "./contas-fluxo.js?v=20261231-a26915",
+  "./debito.js": "./debito.js?v=20261231-a26915",
+  "./exportar.js": "./exportar.js?v=20261231-a26915",
+  "./lancamentos.js": "./lancamentos.js?v=20261231-a26915",
+  "./planilha.js": "./planilha.js?v=20261231-a26915",
+  "./quadro-lancamento.js": "./quadro-lancamento.js?v=20261231-a26915",
+  "./saldo.js": "./saldo.js?v=20261231-a26915",
+  "./transferencias.js": "./transferencias.js?v=20261231-a26915",
+  "../modulos.js": "../modulos.js?v=20261231-a26915",
+  "../conferencia/cadastros.js": "../conferencia/cadastros.js?v=20261231-a26915",
+  "../conferencia/contas.js": "../conferencia/contas.js?v=20261231-a26915",
+  "../conferencia/poderes.js": "../conferencia/poderes.js?v=20261231-a26915",
+  "../conferencia/grupoEconomico.js": "../conferencia/grupoEconomico.js?v=20261231-a26915",
+  "../conferencia/parser.js": "../conferencia/parser.js?v=20261231-a26915"
 }}</script>
-<link rel="stylesheet" href="./controle-bancario.css?v=20261231-8c430b">
+<link rel="stylesheet" href="./controle-bancario.css?v=20261231-a26915">
 </head>
 <body>
 
@@ -259,8 +260,16 @@
       <div id="transf-corpo"></div>
     </section>
   </div>
+  <!-- 31/12/2026: composição do valor clicado em Fluxo de Caixa, por banco e conta (abrirComposicao em controle-bancario.js) -->
+  <dialog class="comp-dialogo" id="comp-dialogo" aria-labelledby="comp-titulo">
+    <div class="comp-topo">
+      <div><h2 id="comp-titulo"></h2><p id="comp-data"></p></div>
+      <button type="button" class="lanc-fechar" id="comp-fechar" aria-label="Fechar" title="Fechar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="comp-corpo" id="comp-corpo"></div>
+  </dialog>
 </main>
 
-<script type="module" src="./controle-bancario.js?v=20261231-8c430b"></script>
+<script type="module" src="./controle-bancario.js?v=20261231-a26915"></script>
 </body>
 </html>

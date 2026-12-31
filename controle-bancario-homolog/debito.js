@@ -6,13 +6,14 @@
  * reaproveita o parseRelatorioExcel de lá: ele separa as solicitações por empresa
  * pela conta bancária (contas.js) e devolve, em validacaoPorEmpresa, o total
  * IMPRESSO no relatório ("Total ==>") e a soma das solicitações lidas de cada empresa.
- * Aqui só interessa o total por empresa.
+ * Aqui interessam o total por empresa e, desde 31/12/2026, a divisão desse total por conta bancária (contas-fluxo.js).
  *
  * A ligação com o fluxo de caixa é pelo CÓDIGO oficial da empresa (confirmado pelo
  * Rocha em 30/10/2026), nunca por semelhança de nome.
  */
 import { parseRelatorioExcel } from "../conferencia/parser.js";
 import { CONTAS_EMPRESA } from "../conferencia/contas.js";
+import { contasDoDebito } from "./contas-fluxo.js";
 
 /** Nome da empresa no fluxo de caixa → código oficial (o mesmo de contas.js e poderes.js). */
 export const CODIGO_FLUXO = Object.freeze({
@@ -43,18 +44,19 @@ export function ehRelatorioDebito(linhas) {
 
 /**
  * Lê o relatório de débito em conta e devolve o total de cada empresa.
- * { iso, rotulo, empresas: [{ codigo, empresa, total, qtd, soma, confere }] }
+ * { iso, rotulo, empresas: [{ codigo, empresa, total, qtd, soma, confere, contas }] }
  * Conta bancária fora de contas.js vira um item com codigo null ("CONTA NÃO CADASTRADA"):
  * o valor nunca é somado em silêncio a uma empresa.
  */
 export function lerDebito(XLSX, buffer) {
-  const { meta, validacaoPorEmpresa } = parseRelatorioExcel(buffer, XLSX);
+  const { meta, solicitacoes, validacaoPorEmpresa } = parseRelatorioExcel(buffer, XLSX);
   const ini = meta?.dataInicio, fim = meta?.dataFim;
   if (!ini) throw aviso("Não encontrei a data do relatório de débito em conta. Confira se é o relatório de Solicitações de Pagamentos exportado em Excel.");
   if (fim && fim !== ini) throw aviso(`O relatório de débito cobre um período (${ini} até ${fim}). Importe o relatório de um dia só.`);
   const [d, m, a] = ini.split("/");
   const iso = `${a}-${m}-${d}`;
 
+  const contas = contasDoDebito(solicitacoes);
   const empresas = [];
   let semConta = null;
   for (const [nomeCurto, v] of Object.entries(validacaoPorEmpresa || {})) {
@@ -62,8 +64,9 @@ export function lerDebito(XLSX, buffer) {
     const total = v.totaisLidos > 0 ? r2(v.valorRelatorio) : r2(v.valorExtraido);
     const item = { total, qtd: v.totaisLidos > 0 ? v.qtdRelatorio : v.qtdExtraida, soma: r2(v.valorExtraido),
                    confere: v.totaisLidos > 0 && v.confere === true };
-    if (!nomeCurto) { semConta = item; continue; }
+    if (!nomeCurto) { semConta = { ...item, contas: contas.filter((c) => c.codigo == null) }; continue; }
     const codigo = codigoPorNomeCurto().get(nomeCurto) || null;
+    item.contas = contas.filter((c) => c.codigo != null && c.codigo === codigo);
     empresas.push({ codigo, empresa: NOME_FLUXO_POR_CODIGO[codigo] || nomeCurto.toUpperCase(), ...item });
   }
   if (semConta) empresas.push({ codigo: null, empresa: "CONTA NÃO CADASTRADA", ...semConta });
@@ -96,7 +99,7 @@ export function montarResumo(fluxoEmpresas, debito) {
   if (debito) {
     for (const c of cols) if (!c.semCodigo) c.relatorio = 0;
     for (const d of debito.empresas || []) {
-      if (!d.codigo) { avisos.push({ tipo: "semConta", total: r2(d.total), qtd: d.qtd }); continue; }
+      if (!d.codigo) { avisos.push({ tipo: "semConta", total: r2(d.total), qtd: d.qtd, contas: d.contas || [] }); continue; }
       let c = porChave.get(d.codigo);
       if (!c) {
         if (Math.abs(Number(d.total || 0)) < 0.005) continue;
